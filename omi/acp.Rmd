@@ -92,7 +92,7 @@ summary(ACP)
 fviz_eig(ACP)
 ```
 
-so according to the internet this scree plot is fucked up and bad
+so according to the internet this scree plot is bad
 https://communities.sas.com/t5/SAS-Communities-Library/How-many-principal-components-should-I-keep-Part-1-common/ta-p/948949
 bruh
 
@@ -155,6 +155,7 @@ ACP.rot[["co"]] <- varimax(as.matrix(ACP.rot$co))$loadings
 fviz_pca_var(ACP, axes=c(2,3), repel=TRUE) # sans rotation
 fviz_pca_var(ACP.rot, axes=c(2,3), repel=TRUE) # avec rotation
 ```
+
 # BY SPECIES
 
 ```{r}
