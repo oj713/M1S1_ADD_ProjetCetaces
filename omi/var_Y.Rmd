@@ -207,7 +207,7 @@ ggplot(top10s, aes(lon, lat, col = type)) +
   labs(title = "Top 10% of Average Group Size and # Groups")
 ```
 
-### ANCOVA of all confounding effets
+### Confounding amt_groupes w species
 
 ```{r}
 cetaces <- cetaces |>
@@ -216,20 +216,121 @@ cetaces <- cetaces |>
 
 
 ```{r}
-reg <- lm(num_ind ~ effort_km + etat_mer_beaufort + espece_dominante, data = cetaces)
+ggplot(cetaces, aes(x = amt_groupes, 
+                    y = effort_km, 
+                    fill = espece_dominante,
+                    group = amt_groupes)) +
+  geom_boxplot() + 
+  facet_wrap(~espece_dominante)
+```
 
-summary(reg)
+```{r}
+# ANOVA: means r sig diff btwn species n amt_group n effort
+# is this rlly the best decision to have effort_km as the decision variable idfk
+groupxesp_vs_effort <- aov(effort_km ~ amt_groupes * espece_dominante, data = cetaces)
+
+anova(groupxesp_vs_effort, aov(effort_km ~ espece_dominante, data = cetaces))
+```
+
+ok in any case that gives #nothing
+
+## Etat de mer beaufort
+
+```{r}
+ggplot(cetaces, aes(x = etat_mer_beaufort, 
+                    y = num_ind, 
+                    fill = espece_dominante,
+                    group = etat_mer_beaufort)) +
+  geom_boxplot() + 
+  facet_wrap(~espece_dominante, scales="free_y")
+```
+
+```{r}
+espece_vs_etatdemer <- aov(num_ind ~ espece_dominante * etat_mer_beaufort, data = cetaces)
+summary(espece_vs_etatdemer)
+
+# Homogeneity fails
+bartlett.test(residuals(espece_vs_etatdemer) ~ etat_mer_beaufort, data = cetaces)
+bartlett.test(residuals(espece_vs_etatdemer) ~ espece_dominante, data = cetaces)
+# Normality fails
+shapiro.test(residuals(espece_vs_etatdemer))
+# QQ plot shows strong tail
+plot(espece_vs_etatdemer, which = 2)
+
+# Instead proceed with Welch
+#table(paste(cetaces$espece_dominante, cetaces$etat_mer_beaufort))
+
+# we don't have enough observations at high values so let's filter them out for kicks
+cetaces_lowbeaufort <- cetaces |> filter(etat_mer_beaufort != "5", etat_mer_beaufort != "6")
+oneway.test(num_ind ~ espece_dominante * etat_mer_beaufort, data= cetaces_lowbeaufort, var.equal=FALSE)
+```
+
+## SST
+
+```{r}
+ggplot(cetaces, aes(x = amt_groupes, 
+                    y = sst_c, 
+                    fill = espece_dominante,
+                    group = amt_groupes)) +
+  geom_boxplot() + 
+  facet_wrap(~espece_dominante, scales="fixed")
 ```
 
 
+```{r}
+res1 <- aov(num_ind ~ sst_c * espece_dominante * saison, data = cetaces)
+
+summary(res1)
+
+res2 <- aov(num_ind ~ sst_c * espece_dominante, data = cetaces)
+
+anova(res1, res2)
+
+# saison est important à garder
+
+step(res1)
+```
+
+```{r}
+ggplot(cetaces |> filter(espece_dominante == "Globicephale"), 
+       aes(x=lon, y=lat, col = num_ind)) + 
+  geom_point() + facet_wrap(~saison) +
+  scale_color_viridis(option="turbo")
+```
 
 
+```{r}
+ressecteur <- lm(log(num_ind + 1) ~ secteur*espece_dominante, data = cetaces)
+resdistance <- lm(log(num_ind + 1) ~ distance_cote_km*espece_dominante, data = cetaces)
+resprof <- lm(log(num_ind + 1) ~ profondeur_m*espece_dominante, data = cetaces)
 
+bartlett.test(residuals(ressecteur) ~ secteur, data = cetaces)
+# Normality fails
+shapiro.test(residuals(ressecteur))
+# QQ plot shows strong tail
+plot(ressecteur, which = 2)
 
+list("secteur" = ressecteur, "distance" = resdistance, "profondeur" = resprof) |>
+  map(\(x) summary(x)$adj.r.squared)
+```
 
+## Summary of confounding variables
 
+```{r}
+res <- lm(num_ind ~ effort_km * etat_mer_beaufort * espece_dominante, data = cetaces)
+step(res)
 
+res2 <- lm(num_ind ~ espece_dominante, data = cetaces)
 
+summary(res2)
+# rejects !!!! yay :)
+bartlett.test(residuals(res2) ~ espece_dominante, data = cetaces)
+# Normality ALSO fails
+shapiro.test(residuals(res2))
+# QQ plot shows strong tail !!!
+plot(res2, which = 2)
+
+```
 
 
 

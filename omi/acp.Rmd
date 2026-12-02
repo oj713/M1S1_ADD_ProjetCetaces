@@ -3,6 +3,53 @@ title: "acp"
 output: html_document
 ---
 
+# Conclusions
+
+yes it's at the top of the doc. i cannot be bothered.
+
+## Thoughts on the ACP results
+
+**Correlations:**
+
+* nearly all variable pairings displayed extremely low correlations.
+* Exceptions (low correlation): `taille_groupe_moyenne` and `effort_km`, 14%. `chlorophylle_mgm3` and `profondeur_m`, 18%.`nb_groupes_observes` and `distance_cote_km`, 13.7%. 
+* Exceptions (lowish correlation): `nb_groupes_observes` and `effort_km`, correlation of 24.5%. `taille_groupe_moyenne` and `nb_groupes_observes`, 27.6%. `chlorophylle_mgm3` and `profondeur_m`, 24.2%
+* Exception (high correlation): `distance_cote_km` and `profondeur_m`, 92.8%. 
+
+Logically, the distance from the coast and bathymetric depth are extremely correlated. We also notice a slight negative correlation with chlorophyll, which tracks since traditionally chlorophyll concentrations are highest on the coast.
+
+The abundance measures of average group size and number of groupes are lightly correlated to effort as well as each other.
+
+## The ACP itself 
+
+The scree plot is pretty contrary to most of the "typical" screen plots off the internet, which show a sharp dropoff in explained deviance with each new dimension. We remark in our case that the first three dimensions explain a grand total of 64% of the variance in our data. A fourth dimension explains another 13% of the variance (77% total), but that makes it only harder to explain the observed relationships. We're going to choose to only consider three dimensions bc my poor brain is unintelligent.
+
+Now we can take a look at the actual ACP results. along the 1st dimension, we see an obvious strong correlation between distance_cote and profondeur, as well as an opposite arrow w the chlorophyll. This is what we remarked earlier. 
+
+On the second dimension, we see that taille_groupe_moyenne, nb_groupes_observes, effort_km, and to a lesser extent sst_c are all correlated in the same direction. 
+
+On the third dimension, we notice that distance_cote, profondeur, chlorphylle, and sst are all linked together. While the first and second dimensions are highly distinct, it kinda seems like sst_c might be an explanatory factor that links together our targeted abundance variables & other environmental variables.
+
+When looking at the ind plot by season, "summer" has less visual overlap than the other three seasons, suggesting a significant effect of this factor.
+
+## By species
+
+Aucune -- much stronger relationship between chlorophyll & effort. Summer has no overlap with the other three seasons, very interesting…
+
+Cachalot -- stronger relationship between abundance variables & sst_c, very interesting to see !
+
+Dauphin -- nb_groupes_observes and taille_groupe_moyenne actually have an inverted relationship, which is VERY interesting. strong relationships between nb_groupes_observes & sst/chl.
+
+Globicephale -- similar inverted relationship bc nb_groupes and taille_moyenne. Strong chl influence, low sst influence. Season plots look very different across the board.
+
+Rorqual commun -- another inverted relationship btwn abundance variables, similar to globicephale except chl, sst, and avg group size are also somewhat correlated to profondeur
+
+## Summary
+
+Whether looking at the individual data or by species, the bathymetric depth doesn't have a strong influence on abundance variables, which are rather more or less strongly correlated to each other, chlorophyll, effort, and sst. Relationships vary significantly between species, notably with sperm whales having a proportional relationship between group size and num groups while it's inverted for other species. Season, notably summer, strongly influences the results as well.
+
+# Analyses
+
 ```{r}
 #### Chargement des packages ade4 (pour faire l'analyse) et factoextra (pour visualiser les resultats)
 suppressPackageStartupMessages({
