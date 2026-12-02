@@ -7,3 +7,254 @@ output:
 
 lolololololololololololol #idideverythingwrong #bruh #startingover #regressor #findingthenearestcliffrn
 
+no spell check sorry for grammar mistakes
+
+```{r}
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(tidyverse)
+  library(viridis)
+  library(ggpubr)
+  library(rstatix)
+})
+
+cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
+  mutate(across(c(secteur, saison), as.factor), 
+         presence = presence == 1)
+
+glimpse(cetaces)
+```
+
+
+# Questions
+
+Comment les mesures d'abondance observées - la taille moyenne des groupes, le nombre de groupes observés, et l'espèce principale - s'expliquent selon les variables des conditions d'observation ?
+
+Comment les mesures d'abondance observées s'expliquent selon les conditions environmentales? 
+Comment la relation entre les mesures d'abondance et les autres variables varient selon la saison et/ou l'espèce principalement observée ? 
+
+# Abondance vs. Conditions d'Observation
+
+**Comment les mesures d'abondance observées - la taille moyenne des groupes, le nombre de groupes observés, et l'espèce principale - s'expliquent selon les variables des conditions d'observation ?**
+
+## L'observation d'un cétacé est-elle correlée aux variables des conditions d'observation ?
+
+L'ACP a révélé une corrélation entre l'effort d'échantillonage et les mesures d'abondance. La littérature indique que l'état de mer peut lui aussi impacter la probabilité de remarquer un cétace. 
+
+* L'effort d'échantillonage est logiquement lié aux nombre de groupes observés - plus on observe l'océan, plus il est probable d'apercevoir un individu.
+
+* L'état de mer, c'est-à-dire l'intensité du vent et des vagues, réduit la capacité d'identifier les individus. Il est parfois recommandé de ne pas considérer les observations quand l'état de mer est plus grand que 4. 
+
+```{r}
+presence_vs_effort <- ggplot(cetaces, aes(x = presence, y = effort_km, fill = presence, group = presence)) + geom_boxplot() + theme(legend.position = "none")
+
+etatdemer_vs_effort <- ggplot(cetaces, aes(x = etat_mer_beaufort, fill = presence)) + 
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(y = "Percentage", x = "Sea state (Beaufort)", fill = "Presence")
+
+ggarrange(presence_vs_effort, etatdemer_vs_effort)
+```
+
+En voyant les figures, on remarque que l'effort d'échantillonage est plus important pour les observations des cétaces et une rélation négative entre l'état de mer beaufort et la presence observé. Il y a très peu d'échantillons avec l'état de mer 6 donc on ne donne pas trop d'importance à cette déviation de la norme.
+
+La variable indépendante est la présence d'une observation d'un cétacé, un variable binomial. Les variables explicatives sont une variable quantitative continue et une variable qualitative ordinale. On choisit alors un GLM avec une régression logistique, vu que la mesure est binomial.
+
+```{r}
+res <- glm(presence ~ effort_km * etat_mer_beaufort, family = binomial, data = cetaces)
+anova(res, test="Chisq")
+summary(res)
+```
+
+L'effet d'interaction n'est pas significative, ainsi on l'enlève et refait le GLM sans:
+
+```{r}
+res2 <- glm(presence ~ effort_km + etat_mer_beaufort, family = binomial, data = cetaces)
+anova(res2, test="Chisq")
+summary(res2)
+
+# extrait de TP4
+# Le modèle porte sur le LOGIT, c'est-à-dire ln[p/(1-p)], la log-cote.
+#   - coefficient > 0 : le facteur augmente la probabilité de l'événement
+#   - coefficient < 0 : il la diminue
+#   - intercept > 0   : la probabilité dépasse 50 % à la référence
+# Pour revenir à une probabilité :  p = exp(logit) / (1 + exp(logit))
+```
+Les AICs entre les deux modèles sont presque identiques, alors on conclut qu'il n'y a pas un effet interactif entre l'effort d'échantillonage et l'état de mer.
+
+Les coéfficients pour l'effort d'échantillonage et l'état de mer sont tous les deux significatifs. La probabilité d'une presence augmente avec l'effort d'échantillonage et diminue avec un état de mer plus agité.
+
+```{r}
+coef(res2)
+```
+
+$\text{logit}(P) = -.703 + 0.06*\text{effort} - 0.26*\text{état de mer}$
+
+### Extra: Confusion Matrix
+
+```{r, message = FALSE}
+library(caret)
+
+# use model to predict probability of default
+predicted_cetaces_from_res2 <- predict(res2, cetaces, type="response")
+
+# create confusion matrix
+confusionMatrix(cetaces$presence |> factor(), 
+                (predicted_cetaces_from_res2 >= 0.5) |> factor())
+```
+La précision du modèle est de 62.5%, qui n'est pas fantastique puisqu'un modèle aléatoire aurait une précision de 50%. Whatevs
+
+### Extra: Equation plot
+
+```{r}
+plottable <- with(cetaces,
+       expand.grid(effort_km = seq(from = min(effort_km), to=max(effort_km), length.out=100),
+                   etat_mer_beaufort=unique(etat_mer_beaufort)))
+
+preds <- predict(res2, plottable, type = "response")
+plottable$pred <- preds
+
+ggplot(plottable, aes(x = effort_km, y = pred, col = etat_mer_beaufort,
+                      group = etat_mer_beaufort)) +
+  geom_line() + theme_bw() + 
+  scale_color_viridis(direction = -1) + 
+  labs(x = "Effort d'échantillonage", y = "Probabilité d'observation", col = "État de Mer",
+       title = "Probabilité d'observation vs. Variables d'observation")
+```
+
+## Le nombre de groupes observés est-il correlée aux variables des conditions d'observation ?
+
+```{r}
+cetaces_observes <- cetaces |> filter(presence)
+
+nrow(cetaces_observes)
+```
+
+On ne considère que les transects avec au moins un groupe observé.
+
+L'ACP a révélé une corrélation entre l'effort d'échantillonage et les mesures d'abondance. La littérature indique que l'état de mer et espèce principale peuvent eux aussi impacter la probabilité de remarquer un cétace. 
+
+* L'effort d'échantillonage est logiquement lié aux nombre de groupes observés - plus on observe l'océan, plus il est probable d'apercevoir un individu.
+
+* L'état de mer, c'est-à-dire l'intensité du vent et des vagues, réduit la capacité d'identifier les individus. Il est parfois recommandé de ne pas considérer les observations quand l'état de mer est plus grand que 4. 
+
+* Les plus grands groupes sont plus faciles à apercevoir.
+
+* Chaque espèce possèdent ses propres comportements qui affectent la facilité d'observation. Par example, variations entre le temps de residence au surface, la taille préférée des groupes, et leur comportement face aux bateaus impactent la collection des données.
+
+```{r}
+nbgroupes_vs_effort <- ggplot(cetaces_observes, aes(x = nb_groupes_observes, y = effort_km, group = nb_groupes_observes)) + geom_boxplot()
+
+nb_groupes_vs_etatmer <- ggplot(cetaces_observes, aes(x = etat_mer_beaufort, y = nb_groupes_observes, group = etat_mer_beaufort)) + geom_boxplot() + theme(legend.position = "none")
+
+nb_groupes_vs_taille <- ggplot(cetaces_observes, aes(x = nb_groupes_observes, y = taille_groupe_moyenne, group = nb_groupes_observes)) + geom_boxplot()
+
+nb_groups_vs_espece <- ggplot(cetaces_observes, aes(x = espece_dominante, y = nb_groupes_observes, group = espece_dominante)) + geom_boxplot() + theme(legend.position = "none")
+
+ggarrange(nbgroupes_vs_effort, nb_groupes_vs_etatmer,
+          nb_groupes_vs_taille, nb_groups_vs_espece, ncol = 2, nrow = 2)
+```
+
+La variable de mesure est le nombre de groupes observés, qui est un comptage. Les variables explicatives sont l'effort d'échantillonage (quantitative continue), état de mer beaufort (qualitative ordinale), taille moyenne de groupe (quantitative continue), et l'espèce dominante (qualitative nominale). On utilise un GLM puisqu'on considère un comptage. 
+
+La distribution traditionelle pour les GLMs de comptage est celle du Poisson, mais cette distribution suppose que la variance est égale à la moyenne, qui est souvent faux pour les jeux de données écologiques. Vérifions: 
+
+```{r}
+res <- glm(nb_groupes_observes ~ effort_km + etat_mer_beaufort + taille_groupe_moyenne + espece_dominante, data = cetaces_observes, family = poisson(link = "log"))
+
+deviance(res) / df.residual(res)
+```
+
+La déviance est surdispersée par rapport aux résidus, alors la distribution poisson n'est pas suitable pour ces jeux de données. On utilise plutôt la distribution binomiale négative, qui est plus adaptée: 
+
+```{r}
+res <- MASS::glm.nb(nb_groupes_observes ~ effort_km * etat_mer_beaufort * taille_groupe_moyenne * espece_dominante, data = cetaces_observes)
+
+step(res)
+```
+
+```{r}
+stepped_res <- MASS::glm.nb(nb_groupes_observes ~ effort_km + etat_mer_beaufort + espece_dominante, data = cetaces_observes)
+
+anova(stepped_res, test="Chisq")
+
+summary(stepped_res)
+```
+Il n'y a pas de différence significative entre le cachalot et le rorqual commun. 
+
+```{r}
+coef(stepped_res)
+```
+
+
+### Précision
+
+```{r}
+preds <- predict(stepped_res, cetaces_observes, type = "response")
+plottable_preds <- cbind(cetaces_observes, "pred" = preds)
+
+ggplot(plottable_preds, aes(x = nb_groupes_observes, y = pred)) + 
+  geom_point() + 
+  geom_abline(stat = "identity", col = "red") +
+  labs(x = "Nombre de groupes observés", y = "Nombre de groupes estimé",
+       title = paste("R =", cor(preds, cetaces_observes$nb_groupes_observes)))
+```
+
+La rélation est assez faible.
+
+### Visualisation de l'équation
+
+```{r}
+plottable <- with(cetaces_observes,
+       expand.grid(effort_km = seq(from = min(effort_km), to=max(effort_km), length.out=100),
+                   espece_dominante = unique(espece_dominante),
+                   etat_mer_beaufort=unique(etat_mer_beaufort)))
+
+preds <- predict(stepped_res, plottable, type = "response")
+plottable$pred <- preds
+
+ggplot(plottable, aes(x = effort_km, y = pred, col = etat_mer_beaufort,
+                      group = etat_mer_beaufort)) +
+  geom_line() + theme_bw() + 
+  facet_wrap(~espece_dominante) + 
+  scale_color_viridis(direction = -1) + 
+  labs(x = "Effort d'échantillonage", y = "Nombre de groupes estimé", col = "État de Mer",
+       title = "# groupes estimés vs. variables d'observation")
+```
+On note une relation très similaire au modèle de probabilité de présence. Le nombre de groupes estimé est plus élévé pour le cachalot que les autres espèces.
+
+### Avec tous les données
+
+On remarque que `taille_moyenne_groupe` a été eliminé du modèle et il n'y a pas des effets interactifs. Par curiosite, on fait le même modèle sur l'ensemble des données (qui inclut ainsi les absences)
+
+```{r}
+stepped_res_pa <- MASS::glm.nb(nb_groupes_observes ~ effort_km + etat_mer_beaufort + espece_dominante, data = cetaces)
+
+summary(stepped_res_pa)
+```
+
+Alors l'effet significatif de l'espèce dominante ne se voit que pour les présences.
+
+### Influence de saison
+
+La saison joue-t-elle un rôle ? Le rôle important de saison pourrait contribuer à un effet Simpson si on l'ignore dans nos analyses, surtout en prenant compte de l'effet de saison noté par les PCA.
+
+```{r}
+res <- MASS::glm.nb(nb_groupes_observes ~ (effort_km + etat_mer_beaufort + taille_groupe_moyenne + espece_dominante) * saison, data = cetaces_observes)
+
+step(res)
+```
+
+```{r}
+species_season <- MASS::glm.nb(nb_groupes_observes ~ effort_km + etat_mer_beaufort + espece_dominante * saison, data = cetaces_observes)
+
+season <- MASS::glm.nb(nb_groupes_observes ~ effort_km + etat_mer_beaufort + espece_dominante + saison, data = cetaces_observes)
+
+# Calcul de l'aic
+list("species:season" = species_season, "season" = season, "base" = stepped_res) |>
+  purrr::map(\(r) summary(r)$aic)
+```
+Avec ces AICs, on peut voir que l'effet de saison est minimal sur l'aic. On peut l'omettre pour cette première partie.
+
+
+
