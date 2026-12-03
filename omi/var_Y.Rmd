@@ -1,0 +1,337 @@
+---
+title: "Thoughts on independent variables"
+output: 
+  html_document:
+    toc: true
+---
+
+So in terms of "y variables", we have three measures: 
+
+* cétacés observés
+* nombre de groupes observés
+* taille moyenne des groupes
+* espèce principal
+
+and we have two contributing variables: 
+
+* état de mer
+* effort d'échantillonage
+
+this file is going to try and understand the relationship between these variables and how to best conceptualize our target variables.
+
+```{r}
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(tidyverse)
+  library(viridis)
+  library(ggpubr)
+  library(rstatix)
+})
+
+cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
+  mutate(across(c(secteur, saison, etat_mer_beaufort), as.factor), 
+         presence = presence == 1)
+```
+
+# Effects of Confounding variables
+
+## Effet of effort d'échantillonage
+
+### Presence vs. Sampling Effort
+
+It seems likely that there is a significant effect of sampling effort on observed cétacés and/or number of groups observed. 
+
+```{r}
+pbox <- ggplot(cetaces, aes(x=nb_groupes_observes, y=effort_km, group = nb_groupes_observes)) + 
+  geom_boxplot()
+pscatter <- ggplot(cetaces, aes(x=nb_groupes_observes, y=effort_km)) + 
+  geom_point(alpha = 0.5)
+
+ggarrange(pscatter, pbox, ncol=2)
+```
+
+To start, is there a significant difference in effort_km between presence and absence ? 
+
+```{r}
+ggplot(cetaces, aes(x = presence, y = effort_km, fill = presence, group = presence)) + geom_boxplot()
+
+# Get the same stats represented by the boxplot
+# cetaces |>
+#   group_by(presence) |>
+#   summarize(mean = mean(effort_km), sd = sd(effort_km))
+
+# ANOVA: means of effort_km are significantly different between presence = TRUE and presence = FALSE
+pa_vs_effort <- aov(effort_km ~ presence, data = cetaces)
+
+# Verify conditions of application
+# Homoscedascity of residuals : ACCEPTS
+bartlett.test(residuals(pa_vs_effort) ~ presence, data = cetaces)
+library(DescTools)
+# LeveneTest(effort_km ~ presence, data = cetaces, center = median)
+# Normality of residuals : REJECTS, however the shapiro test is known to be overly sensitive to sample sizes over a couple hundred
+shapiro.test(residuals(pa_vs_effort))
+# Do another check here…
+plot(pa_vs_effort, which = 2)
+hist(residuals(pa_vs_effort), breaks = 20)
+```
+Normality of residus isn't respected since the QQplot is lightly tailed. Given the large size of the dataset ANOVA is probably robust enough so that it doesnt matter, but to be safe we'll instead proceed with a Welch test.
+
+```{r}
+t.test(effort_km ~ presence, data = cetaces, var.equal = FALSE)
+```
+Thus we can conclude that effort_km is significantly different between presence = TRUE and presence = FALSE.
+
+### Number of groupes vs. Sampling Effort
+
+Now let's take a look at this at the level of the actual number of groups observed. My hypothesis is that there's a linear relationship.
+
+```{r}
+count(cetaces, nb_groupes_observes)
+```
+
+To note, some of the effectifs are 1 here. If we wanted to use ANOVA, while it is robust to different effectifs the small sizes would negatively impact variance. Might be worth thinking about reclassification. 
+
+For the moment, since we're working with a count variable we'll start with a Poisson regression.
+
+```{r}
+res <- glm(nb_groupes_observes ~ effort_km, data = cetaces |> filter(presence), family = poisson(link = "log"))
+
+summary(res)
+
+deviance(res) / df.residual(res)
+```
+Since there is significant overdispersion, the Poisson regression here isn't suitable (assumes variance(Y) = mean(Y). Let's try the negative binomial… [link](https://utstat.utoronto.ca/reid/sta2201s/QUASI-POISSON.pdf)
+
+```{r}
+res <- MASS::glm.nb(nb_groupes_observes ~ effort_km, data = cetaces |> filter(presence))
+
+summary(res)
+
+plottable_res <- data.frame(effort_km = seq(from=min(cetaces$effort_km), to=max(cetaces$effort_km), length.out = 100))
+plottable_res$predicted <- predict(res, plottable_res, type = "response")
+
+ggplot(cetaces, aes(x = effort_km, y = nb_groupes_observes)) + 
+  geom_point() + 
+  geom_line(data = plottable_res, aes(x = effort_km, y = predicted), col = "red")
+```
+Looks like the GLM can't really say much of anything. Let's instead return to the reclassification & run an ANOVA to see if effort_km varies significantly between size classes. 
+
+For post-hoc with Welch I'm using (Games Howell)[https://statisticsbyjim.com/anova/welchs-anova-compared-to-classic-one-way-anova/]
+
+```{r}
+cetaces <- cetaces |>
+  mutate(amt_groupes = cut(nb_groupes_observes, 
+                           breaks = c(-1, 0, 2, 5, 10, 20), 
+                           labels = c("0", "1-2", "3-5", "6-10", "11+")))
+
+count(cetaces, amt_groupes)
+
+ggplot(cetaces, aes(x=amt_groupes, y=effort_km, group = amt_groupes)) + 
+  geom_boxplot()
+
+# Traditional anova doesn't meet the condition of normality of residuals for the same reasons as the effort_km~presence
+oneway.test(effort_km~amt_groupes, data= cetaces, var.equal=FALSE)
+
+# Do pairwise comparisons using the Wilcox Test and Holm Correction
+games_howell_test(
+  cetaces,
+  effort_km ~ amt_groupes
+)
+```
+All groups except are significantly different than no observation. There is a small difference between 1-2 and 6-10. While the plot seems to suggest a correlation between more individuals observed and increased effort, we can't say much more than that effort_km is significantly higher for those samples with higher effort_km.
+
+# Relationship between mesured values
+
+## Relation between num groups & average size
+
+```{r}
+cetaces_observed <- cetaces |> filter(presence)
+
+# Plots
+pscatter <- ggplot(cetaces_observed, aes(x=nb_groupes_observes, y = taille_groupe_moyenne)) + 
+  geom_point(alpha = 0.5)
+pbox <- ggplot(cetaces_observed, aes(x = amt_groupes, y = taille_groupe_moyenne, group = amt_groupes)) +
+  geom_boxplot()
+ggarrange(pscatter, pbox, ncol=2)
+
+# ANOVA? 
+test <- aov(taille_groupe_moyenne ~ amt_groupes, data = cetaces_observed)
+# Homogeneity fails
+bartlett.test(residuals(test) ~ amt_groupes, data = cetaces_observed)
+# Normality fails
+shapiro.test(residuals(test))
+# QQ plot shows strong tail
+plot(test, which = 2)
+
+# Instead proceed with Welch
+oneway.test(taille_groupe_moyenne~amt_groupes, data= cetaces_observed, var.equal=FALSE)
+# Significant result ! at least one group is different from the others…
+pairwise.wilcox.test(
+  cetaces_observed$taille_groupe_moyenne,
+  cetaces_observed$amt_groupes,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+
+games_howell_test(
+  cetaces_observed,
+  taille_groupe_moyenne ~ amt_groupes
+)
+```
+These results show that there's a significant difference between the number of groupes observed on a transect vs the average size of the group, but the pairwise tests than go on to show that this is only significantly different between 1-2 and 3-5. I would be cautious here and say that there isn't really a relation.
+
+Just out of curiosity lets map out the top 10% for each type
+
+```{r}
+color_levels = c("Neither", "Top 10% Size", "Top 10% Group", "Both")
+
+top10s <- cetaces_observed |>
+  mutate(top_10p_taille = quantile(taille_groupe_moyenne, 0.9) < taille_groupe_moyenne,
+         top_10p_groupes = quantile(nb_groupes_observes, 0.9) < nb_groupes_observes,
+         type = paste(top_10p_groupes, top_10p_taille) |> recode_values(
+           from = c("FALSE FALSE", "FALSE TRUE", "TRUE FALSE", "TRUE TRUE"),
+           to = color_levels
+         ) |> factor(levels = color_levels))
+
+xybounds <- list(
+  "x" = c(min(cetaces$lon), max(cetaces$lon)),
+  "y" = c(min(cetaces$lat), max(cetaces$lat))
+)
+
+ggplot(top10s, aes(lon, lat, col = type)) +
+  geom_polygon(data = map_data("world"), aes(long, lat, group = group), fill = "lightgray", col = "gray") +
+  geom_point(alpha = 0.7) +
+  scale_color_manual(values = c("grey", "red", "blue", "purple")) +
+  coord_sf(xlim = xybounds$x, ylim = xybounds$y, expand = TRUE) +
+  theme_bw() + 
+  labs(title = "Top 10% of Average Group Size and # Groups")
+```
+
+### Confounding amt_groupes w species
+
+```{r}
+cetaces <- cetaces |>
+  mutate(num_ind = ifelse(nb_groupes_observes == 0, nb_groupes_observes, nb_groupes_observes * taille_groupe_moyenne))
+```
+
+
+```{r}
+ggplot(cetaces, aes(x = amt_groupes, 
+                    y = effort_km, 
+                    fill = espece_dominante,
+                    group = amt_groupes)) +
+  geom_boxplot() + 
+  facet_wrap(~espece_dominante)
+```
+
+```{r}
+# ANOVA: means r sig diff btwn species n amt_group n effort
+# is this rlly the best decision to have effort_km as the decision variable idfk
+groupxesp_vs_effort <- aov(effort_km ~ amt_groupes * espece_dominante, data = cetaces)
+
+anova(groupxesp_vs_effort, aov(effort_km ~ espece_dominante, data = cetaces))
+```
+
+ok in any case that gives #nothing
+
+## Etat de mer beaufort
+
+```{r}
+ggplot(cetaces, aes(x = etat_mer_beaufort, 
+                    y = num_ind, 
+                    fill = espece_dominante,
+                    group = etat_mer_beaufort)) +
+  geom_boxplot() + 
+  facet_wrap(~espece_dominante, scales="free_y")
+```
+
+```{r}
+espece_vs_etatdemer <- aov(num_ind ~ espece_dominante * etat_mer_beaufort, data = cetaces)
+summary(espece_vs_etatdemer)
+
+# Homogeneity fails
+bartlett.test(residuals(espece_vs_etatdemer) ~ etat_mer_beaufort, data = cetaces)
+bartlett.test(residuals(espece_vs_etatdemer) ~ espece_dominante, data = cetaces)
+# Normality fails
+shapiro.test(residuals(espece_vs_etatdemer))
+# QQ plot shows strong tail
+plot(espece_vs_etatdemer, which = 2)
+
+# Instead proceed with Welch
+#table(paste(cetaces$espece_dominante, cetaces$etat_mer_beaufort))
+
+# we don't have enough observations at high values so let's filter them out for kicks
+cetaces_lowbeaufort <- cetaces |> filter(etat_mer_beaufort != "5", etat_mer_beaufort != "6")
+oneway.test(num_ind ~ espece_dominante * etat_mer_beaufort, data= cetaces_lowbeaufort, var.equal=FALSE)
+```
+
+## SST
+
+```{r}
+ggplot(cetaces, aes(x = amt_groupes, 
+                    y = sst_c, 
+                    fill = espece_dominante,
+                    group = amt_groupes)) +
+  geom_boxplot() + 
+  facet_wrap(~espece_dominante, scales="fixed")
+```
+
+
+```{r}
+res1 <- aov(num_ind ~ sst_c * espece_dominante * saison, data = cetaces)
+
+summary(res1)
+
+res2 <- aov(num_ind ~ sst_c * espece_dominante, data = cetaces)
+
+anova(res1, res2)
+
+# saison est important à garder
+
+step(res1)
+```
+
+```{r}
+ggplot(cetaces |> filter(espece_dominante == "Globicephale"), 
+       aes(x=lon, y=lat, col = num_ind)) + 
+  geom_point() + facet_wrap(~saison) +
+  scale_color_viridis(option="turbo")
+```
+
+
+```{r}
+ressecteur <- lm(log(num_ind + 1) ~ secteur*espece_dominante, data = cetaces)
+resdistance <- lm(log(num_ind + 1) ~ distance_cote_km*espece_dominante, data = cetaces)
+resprof <- lm(log(num_ind + 1) ~ profondeur_m*espece_dominante, data = cetaces)
+
+bartlett.test(residuals(ressecteur) ~ secteur, data = cetaces)
+# Normality fails
+shapiro.test(residuals(ressecteur))
+# QQ plot shows strong tail
+plot(ressecteur, which = 2)
+
+list("secteur" = ressecteur, "distance" = resdistance, "profondeur" = resprof) |>
+  map(\(x) summary(x)$adj.r.squared)
+```
+
+## Summary of confounding variables
+
+```{r}
+res <- lm(num_ind ~ effort_km * etat_mer_beaufort * espece_dominante, data = cetaces)
+step(res)
+
+res2 <- lm(num_ind ~ espece_dominante, data = cetaces)
+
+summary(res2)
+# rejects !!!! yay :)
+bartlett.test(residuals(res2) ~ espece_dominante, data = cetaces)
+# Normality ALSO fails
+shapiro.test(residuals(res2))
+# QQ plot shows strong tail !!!
+plot(res2, which = 2)
+
+```
+
+
+
+

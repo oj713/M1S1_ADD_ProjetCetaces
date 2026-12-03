@@ -1,0 +1,253 @@
+---
+title: "acp"
+output: html_document
+---
+
+# Conclusions
+
+yes it's at the top of the doc. i cannot be bothered.
+
+## Thoughts on the ACP results
+
+**Correlations:**
+
+* nearly all variable pairings displayed extremely low correlations.
+* Exceptions (low correlation): `taille_groupe_moyenne` and `effort_km`, 14%. `chlorophylle_mgm3` and `profondeur_m`, 18%.`nb_groupes_observes` and `distance_cote_km`, 13.7%. 
+* Exceptions (lowish correlation): `nb_groupes_observes` and `effort_km`, correlation of 24.5%. `taille_groupe_moyenne` and `nb_groupes_observes`, 27.6%. `chlorophylle_mgm3` and `profondeur_m`, 24.2%
+* Exception (high correlation): `distance_cote_km` and `profondeur_m`, 92.8%. 
+
+Logically, the distance from the coast and bathymetric depth are extremely correlated. We also notice a slight negative correlation with chlorophyll, which tracks since traditionally chlorophyll concentrations are highest on the coast.
+
+The abundance measures of average group size and number of groupes are lightly correlated to effort as well as each other.
+
+## The ACP itself 
+
+The scree plot is pretty contrary to most of the "typical" screen plots off the internet, which show a sharp dropoff in explained deviance with each new dimension. We remark in our case that the first three dimensions explain a grand total of 64% of the variance in our data. A fourth dimension explains another 13% of the variance (77% total), but that makes it only harder to explain the observed relationships. We're going to choose to only consider three dimensions bc my poor brain is unintelligent.
+
+Now we can take a look at the actual ACP results. along the 1st dimension, we see an obvious strong correlation between distance_cote and profondeur, as well as an opposite arrow w the chlorophyll. This is what we remarked earlier. 
+
+On the second dimension, we see that taille_groupe_moyenne, nb_groupes_observes, effort_km, and to a lesser extent sst_c are all correlated in the same direction. 
+
+On the third dimension, we notice that distance_cote, profondeur, chlorphylle, and sst are all linked together. While the first and second dimensions are highly distinct, it kinda seems like sst_c might be an explanatory factor that links together our targeted abundance variables & other environmental variables.
+
+When looking at the ind plot by season, "summer" has less visual overlap than the other three seasons, suggesting a significant effect of this factor.
+
+## By species
+
+Aucune -- much stronger relationship between chlorophyll & effort. Summer has no overlap with the other three seasons, very interesting…
+
+Cachalot -- stronger relationship between abundance variables & sst_c, very interesting to see !
+
+Dauphin -- nb_groupes_observes and taille_groupe_moyenne actually have an inverted relationship, which is VERY interesting. strong relationships between nb_groupes_observes & sst/chl.
+
+Globicephale -- similar inverted relationship bc nb_groupes and taille_moyenne. Strong chl influence, low sst influence. Season plots look very different across the board.
+
+Rorqual commun -- another inverted relationship btwn abundance variables, similar to globicephale except chl, sst, and avg group size are also somewhat correlated to profondeur
+
+## Summary
+
+Whether looking at the individual data or by species, the bathymetric depth doesn't have a strong influence on abundance variables, which are rather more or less strongly correlated to each other, chlorophyll, effort, and sst. Relationships vary significantly between species, notably with sperm whales having a proportional relationship between group size and num groups while it's inverted for other species. Season, notably summer, strongly influences the results as well.
+
+# Analyses
+
+```{r}
+#### Chargement des packages ade4 (pour faire l'analyse) et factoextra (pour visualiser les resultats)
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(ade4)
+  library(factoextra)
+  library(tidyverse)
+  library(viridis)
+  library(ggpubr)
+  library(rstatix)
+})
+
+cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
+  mutate(across(c(secteur, saison, etat_mer_beaufort), as.factor), 
+         presence = presence == 1)
+```
+
+```{r}
+summary(cetaces)
+pairs(cetaces |> select(where(is.numeric)))
+```
+
+```{r, message = FALSE}
+library(GGally)
+cetaces_num <- cetaces |> select(where(is.numeric), -lon, -lat) |>
+  replace_na(list(taille_groupe_moyenne = 0))
+ggpairs(cetaces_num) # correlations 2 a 2
+```
+
+```{r}
+# Les donnees ne sont pas toutes de meme unite
+# On va alors les normaliser, en centrant/reduisant avec la fonction scale
+cetaces_scaled = scale(cetaces_num)
+
+#### Visualisation graphique des donnees TAB1 et TAB1norm
+par(mfrow=c(1,2)) # partitionne la fenetre graphique en 1 ligne, 2 colonnes
+boxplot(cetaces_num, las=2, main="TAB1") # l'argument las positionne l'etiquette perpendiculairement a l'axe
+boxplot(cetaces_scaled, las=2, main="TAB1norm")
+```
+
+
+```{r}
+# Matrice des covariances et des correlations sur les donnees centrees-reduites : 
+cor(cetaces_scaled)
+```
+
+```{r}
+VP = eigen(cor(cetaces_scaled))
+
+barplot(VP$values) # Graphique des eboulis, ou screeplot = graphique des valeurs propres
+# Droite a 1 (= moyenne des valeurs propres) sur le graphique
+abline(h=mean(VP$values)) # Critere de Kaiser
+
+CP = VP$values / sum(VP$values)
+CP # Proportions
+CP*100 # En % de variance expliquee
+cumsum(CP*100) # somme cumulee
+```
+
+
+```{r}
+#### La fonction dudi.pca (du package ade4, qui a deja ete charge pour travailler sur le jeu de donnees meau)
+par(mfrow=c(1,1))
+ACP = dudi.pca(df = cetaces_scaled, scannf = FALSE, nf = 3) #la fonction dudi.pca se charge de prendre la matrice de correlations
+
+ACP
+```
+
+Dans l'objet ACP sont stockes differents elements :
+ACP$eig # les valeurs propres
+ACP$li les nouvelles coordonnees des individus
+ACP$co les nouvelles coordonnees des variables (loading matrix)
+D'autres parametres sont presents, ils ne sont que peu ou pas utiles
+
+```{r}
+poids = ACP$eig/sum(ACP$eig) ; poids # part de variance expliquee par chaque valeur propre
+cumsum(poids) # somme cumulee
+```
+
+```{r}
+# la fonction summary sur l'objet ACP permet d'obtenir ces informations
+summary(ACP)
+```
+
+```{r}
+#Le graphique des valeurs propres (des eboulis) peut etre obtenu avec la fonction fviz_eig
+fviz_eig(ACP)
+```
+
+so according to the internet this scree plot is bad
+https://communities.sas.com/t5/SAS-Communities-Library/How-many-principal-components-should-I-keep-Part-1-common/ta-p/948949
+bruh
+
+
+
+```{r}
+#### Cercles des correlations
+fviz_pca_var(ACP, repel=TRUE) # par defaut, le graphe est realise sur les axes 1 et 2
+fviz_pca_var(ACP, axes=c(1,3), repel=TRUE) # Composantes 1 et 3
+fviz_pca_var(ACP, axes=c(2,3), repel=TRUE) # Composantes 2 et 3
+```
+
+
+```{r}
+## Resultats sur les variables actives
+var = get_pca_var(ACP)
+var
+var$coord # coordonnees des variables sur chaque axe
+```
+
+```{r}
+#### Association entre individus
+# on represente les individus dans les composantes avec la fonction fviz_pca_ind :
+fviz_pca_ind(ACP, repel=TRUE) # Composantes 1 et 2 par defaut
+fviz_pca_ind(ACP, axes=c(1,3), repel=TRUE) # Composantes 1 et 3
+fviz_pca_ind(ACP, axes=c(2,3), repel=TRUE) # Composantes 2 et 3
+```
+
+Si on peut classer les individus selon un facteur, l'interpretation est facilitee.
+ici, on peut mettre les SAISONS ET/OU ESPECE comme facteur d'interpretation.
+#Elles sont dans le design du jeu de donnees "meau"
+Saisons = meau$design$season
+Saisons
+
+```{r}
+fviz_pca_ind(ACP,
+             col.ind = cetaces$espece_dominante,
+             axes=c(1,3),
+             repel=TRUE,
+             palette=c(1:5),
+             addEllipses = TRUE,
+             ellipse.type = "convex",
+             legend.title = "Espece")
+
+fviz_pca_ind(ACP,
+             col.ind = cetaces$saison,
+             axes=c(1,3),
+             repel=TRUE,
+             palette=c(1:4),
+             addEllipses = TRUE,
+             ellipse.type = "convex",
+             legend.title = "Espece")
+```
+
+
+```{r}
+### Rotation Varimax
+ACP.rot <- ACP
+ACP.rot[["co"]] <- varimax(as.matrix(ACP.rot$co))$loadings
+fviz_pca_var(ACP, axes=c(2,3), repel=TRUE) # sans rotation
+fviz_pca_var(ACP.rot, axes=c(2,3), repel=TRUE) # avec rotation
+```
+
+# BY SPECIES
+
+```{r}
+ACP_for_species <- function(species) {
+  spec <- cetaces |>
+    filter(espece_dominante == species)
+  
+  if (species == "Aucune") {
+    spec <- spec |>
+      select(-nb_groupes_observes, -taille_groupe_moyenne)
+  }
+  
+  spec_scaled <- spec |>
+    select(where(is.numeric), -lon, -lat) |>
+    scale()
+  
+  VP = eigen(cor(spec_scaled))$values
+  nf = min(which(VP < 1), 3)
+  
+  if (nrow(spec) == 0) {stop("No entries")}
+  
+  ACP = dudi.pca(df = spec_scaled, scannf = FALSE, nf = nf)
+  
+  list("ACP" = ACP,
+       "vecteurs principales" = VP,
+       "nf" = nf,
+       "vars" = get_pca_var(ACP)$coord,
+       "scree" = fviz_eig(ACP, title = paste(species, "scree plot")),
+       "plot" = fviz_pca_var(ACP, axes=c(1,2), repel=TRUE, title = paste(species, "biplot")),
+       "indplot" = fviz_pca_ind(
+          ACP,
+          col.ind = spec$saison,
+          axes=c(1,3),
+          repel=TRUE,
+          palette=c(1:4),
+          addEllipses = TRUE,
+          ellipse.type = "convex",
+          legend.title = "Saison",
+          title = paste(species, "ind plot"))) 
+}
+
+list_especes <- cetaces$espece_dominante |> unique()
+res <- list_especes |> lapply(ACP_for_species) |> setNames(list_especes)
+
+res
+```
+
+
