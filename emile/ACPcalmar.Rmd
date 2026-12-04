@@ -1,0 +1,143 @@
+---
+title: "acp emile"
+output: html_document
+date: "2026-12-03"
+---
+#
+
+```{r}
+#### Chargement des packages
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(ade4)
+  library(factoextra)
+  library(tidyverse)
+  library(viridis)
+  library(ggpubr)
+  library(rstatix)
+  library(dplyr)
+  library(ggrepel)
+})
+
+### chargement du jeu de donnée
+cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
+  mutate(across(c(secteur, saison, etat_mer_beaufort), as.factor), 
+         presence = presence == 1)
+
+### selection des variables
+cetaces_1 <- cetaces |> filter(presence == "TRUE")
+cetaces_acp <- cetaces_1[,2:12]
+row.names(cetaces_acp) <- cetaces_1$id
+cetaces_acp_num <- cetaces_acp |> select(where(is.numeric)) |>
+  replace_na(list(taille_groupe_moyenne = 0))
+row.names(cetaces_acp) <- cetaces_1$id
+```
+
+
+```{r}
+ggpairs(cetaces_acp_num, diag = list(continuous = "blankDiag"))
+```
+
+```{r}
+### normalisation centrée réduite des données sur la même échelle
+cetaces_acp_num_scaled = scale((cetaces_acp_num))
+
+#### Visualisation graphique des donnees TAB1 et TAB1norm
+par(mfrow=c(1,2)) # partitionne la fenetre graphique en 1 ligne, 2 colonnes
+boxplot(cetaces_acp_num, las=2, main="TAB1") # l'argument las positionne l'etiquette perpendiculairement a l'axe
+boxplot(cetaces_acp_num_scaled, las=2, main="TAB1norm")
+```
+
+```{r}
+# Matrice des covariances et des correlations sur les donnees centrees-reduites : 
+cor(cetaces_acp_num_scaled)
+```
+
+```{r}
+concept_mathematique_obscure = eigen(cor(cetaces_acp_num_scaled))
+
+barplot(concept_mathematique_obscure$values) # Graphique des eboulis, ou screeplot = graphique des valeurs propres
+# Droite a 1 (= moyenne des valeurs propres) sur le graphique
+abline(h=mean(concept_mathematique_obscure$values)) # Critere de Kaiser
+
+CP = concept_mathematique_obscure$values / sum(concept_mathematique_obscure$values)
+CP # Proportions
+CP*100 # En % de variance expliquee
+cumsum(CP*100) # somme cumulee
+```
+
+```{r}
+#### La fonction dudi.pca (du package ade4, qui a deja ete charge pour travailler sur le jeu de donnees meau)
+par(mfrow=c(1,1))
+ACP = dudi.pca(df = cetaces_acp_num_scaled, scannf = FALSE, nf = 2) #la fonction dudi.pca se charge de prendre la matrice de correlations
+
+### résultat
+ACP
+
+### extractions des points 
+Trans <-ACP$li
+Vary <- ACP$co
+
+### ajout des variable qualitatives 
+Trans$Secte <- cetaces_acp$secteur
+Trans$Saison <- cetaces_acp$saison
+Trans$Top <- cetaces_acp$espece_dominante
+Trans$Beaufort <- cetaces_acp$etat_mer_beaufort
+```
+
+```{r}
+poids = ACP$eig/sum(ACP$eig) ; poids # part de variance expliquee par chaque valeur propre
+cumsum(poids) # somme cumulee
+```
+
+```{r}
+# la fonction summary sur l'objet ACP permet d'obtenir ces informations
+summary(ACP)
+```
+
+```{r}
+###configuration de l'esthétique des plots
+base_c <- list(
+  geom_hline(yintercept = 0, linetype = "dashed",
+             color = "grey55", linewidth = 0.35),
+  geom_vline(xintercept = 0, linetype = "dashed",
+             color = "grey55", linewidth = 0.35),
+  coord_equal(ratio = 1),
+  labs(x = paste0("ACP1 (30,15 %)"),
+       y = paste0("ACP2 (18,45 %)")),
+  theme(
+    axis.text  = element_text(size = 18),   # números de los ejes
+    axis.title = element_text(size = 20, face = "bold")  # nombres de los ejes
+  )
+)
+arrow_impro   <- arrow(length = unit(0.15, "cm"), type = "closed")
+
+```
+
+
+```{r}
+p_sites_only <- ggplot() +
+  base_c +
+ geom_point(data=Trans,aes(x = Axis1, y = Axis2,color = Top,shape = Secte), size = 1.5, alpha = 0.35) +
+ theme(legend.position = "none")
+ #xlim(-0.35,0.475)+
+ #ylim(-0.35,0.35)
+p_sites_only
+```
+
+```{r}
+p_vary_only <- ggplot() +
+  base_c +
+  geom_segment(data = Vary,
+               aes(x = 0, y = 0, xend = Comp1, yend = Comp2),
+                linewidth = 0.5,
+               arrow = arrow_impro, inherit.aes = FALSE)+
+  geom_text_repel(data = Vary,
+                  aes(x = Comp1, y = Comp2, label = rownames(Vary)),
+                   size = 2.5,
+                  fontface = "bold",  inherit.aes = FALSE,max.overlaps = 5,alpha = 0.75) 
+ #xlim(-0.35,0.475)+
+ #ylim(-0.35,0.35)
+p_vary_only
+```
+
