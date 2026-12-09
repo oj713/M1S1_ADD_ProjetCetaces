@@ -1,0 +1,91 @@
+---
+title: "withenvvar"
+output: html_document: toc: TRUE
+---
+
+```{r}
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(tidyverse)
+  library(viridis)
+  library(ggpubr)
+  library(rstatix)
+  library(DescTools)
+})
+
+cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
+  mutate(across(c(secteur, saison), as.factor), 
+         presence = presence == 1, 
+         ind_obs = ifelse(nb_groupes_observes > 0, floor(nb_groupes_observes * taille_groupe_moyenne), 0))
+
+glimpse(cetaces)
+```
+
+```{r}
+p1 <- ggplot(cetaces, aes(x = espece_dominante, y = chlorophylle_mgm3, group = espece_dominante, fill = espece_dominante)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none")
+
+p2 <- ggplot(cetaces, aes(x = presence, y = chlorophylle_mgm3, group = presence, fill = presence)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none")
+
+ggarrange(p1, p2)
+```
+
+```{r}
+p1 <- ggplot(cetaces, aes(x = espece_dominante, y = sst_c, group = espece_dominante, fill = espece_dominante)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none")
+
+p2 <- ggplot(cetaces, aes(x = presence, y = sst_c, group = presence, fill = presence)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none")
+
+ggarrange(p1, p2)
+```
+
+
+```{r}
+cetaces |>
+  mutate(esp_saison = paste(espece_dominante, saison)) |>
+  ggplot(aes(x = esp_saison, y = sst_c, group = esp_saison, fill = espece_dominante)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none", axis.text.x = element_text(angle = 45, hjust=1))
+```
+
+```{r}
+ggplot(cetaces, aes(x = espece_dominante, fill = espece_dominante)) +
+  geom_histogram(stat = "count") +
+  facet_wrap(~saison) + theme_bw()
+```
+
+
+
+```{r}
+plot_var <- function(v) {
+  ggplot(cetaces, aes(x = espece_dominante, y = get(v), group = espece_dominante, fill = espece_dominante)) +
+    geom_boxplot() +
+    facet_wrap(~saison) +
+    theme_bw() + theme(legend.position = "none") + ggtitle(v)
+}
+
+colnames(cetaces[,sapply(cetaces,is.numeric)]) |>
+  lapply(plot_var)
+```
+
+
+```{r}
+res1 <- glm(presence ~ offset(log(effort_km)) + chlorophylle_mgm3*sst_c + etat_mer_beaufort + distance_cote_km,
+            data = cetaces)
+
+step(res1, trace = F) |> summary()
+```
+
+```{r}
+res1 <- glm(presence ~ offset(log(effort_km)) + chlorophylle_mgm3*sst_c + etat_mer_beaufort + distance_cote_km,
+            data = cetaces |> filter(saison != "Hiver"))
+
+step(res1, trace = F) |> summary()
+```
+
