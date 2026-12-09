@@ -3,4 +3,70 @@ title: "lm_glm_Simon"
 output: html_document:
   toc: true
 ---
+# ANOVA, lm & ANCOVA
 
+```{r}
+#ne vérifie pas les conditions d'application
+
+regeffetasai1 <- lm(log(effort_km) ~ etat_mer_beaufort*saison, data = Cetaces_Transects)
+
+regeffetasai1
+
+shapiro.test(residuals(regeffetasai1))
+deviance(regeffetasai1)/df.residual(regeffetasai1)
+
+anova(regeffetasai1)
+
+summary(anova(regeffetasai1))
+```
+```{r}
+
+oneway.test(log(effort_km) ~ etat_mer_beaufort*saison, data = filter(Cetaces_Transects, etat_mer_beaufort != "6"), var.equal = F)
+```
+```{r}
+reg1 <- lm(log(effort_km) ~ distance_cote_km, data = Cetaces_Transects)
+
+shapiro.test(residuals(reg1))
+# Non respect de la normalité
+```
+
+# glm & Poisson
+```{r}
+regnbgeffeta1 <- glm(nb_groupes_observes ~ log(effort_km)*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regnbgeffeta1
+
+shapiro.test(residuals(regnbgeffeta1))
+#Ne respecte pas la normalité => test non validé
+
+deviance(regnbgeffeta1)/df.residual(regnbgeffeta1)
+
+anova(regnbgeffeta1)
+summary(anova(regnbgeffeta1))
+plot(regnbgeffeta1)
+```
+
+```{r}
+regtaieffeta <- glm(taille_groupe_moyenne ~ log(effort_km)*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regtaieffeta
+
+shapiro.test(residuals(regtaieffeta))
+
+deviance(regtaieffeta)/df.residual(regtaieffeta)
+
+anova(regtaieffeta)
+summary(anova(regtaieffeta))
+plot(regtaieffeta)
+```
+
+```{r}
+regtaieffeta <- glm(taille_groupe_moyenne ~ log(effort_km)*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regtaieffeta
+
+shapiro.test(residuals(regtaieffeta))
+
+deviance(regtaieffeta)/df.residual(regtaieffeta)
+
+anova(regtaieffeta)
+summary(anova(regtaieffeta))
+plot(regtaieffeta)
+```
