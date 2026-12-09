@@ -1,0 +1,160 @@
+---
+title: "Essais_Simon_3"
+output: html_document
+---
+
+Le golfe de Gascogne abrite une communauté de cétacés parmi les plus diversifiées d'Europe :
+dauphins communs sur le plateau, globicéphales et rorquals sur le talus, cachalots dans les canyons
+profonds. Ces animaux ne sont pas répartis au hasard : ils suivent la ressource, elle-même
+concentrée là où la topographie force la remontée d'eaux riches — talus continental, têtes de
+canyons.
+
+Recenser ces populations pose un problème méthodologique classique : on ne compte jamais les animaux
+présents, seulement ceux que l'on a vus. Un transect long donne plus d'observations qu'un transect
+court, et une mer agitée en fait manquer beaucoup. **L'analyse doit donc démêler l'abondance réelle de
+l'effort et des conditions d'observation**.
+
+Ce jeu rassemble 540 transects d'observation réalisés en bateau entre 43 et 52 °N, du plateau
+continental à la plaine abyssale, sur les quatre saisons.
+
+- id : identifiant du transect (CET_0001 à CET_0540). Il sert à joindre le tableau à la couche
+  géographique.
+- secteur : secteur bathymétrique (Plateau, Talus, Canyon, Plaine abyssale).
+- saison : saison de l'observation (Hiver, Printemps, Ete, Automne).
+- espece_dominante : espèce dominante observée sur le transect (Aucune, Dauphin commun,
+  Globicephale, Rorqual commun, Cachalot).
+- effort_km (km) : longueur du transect parcouru en veille.
+- etat_mer_beaufort (échelle de Beaufort, de 0 à 6) : état de la mer pendant l'observation.
+- profondeur_m (m) : profondeur moyenne le long du transect.
+- distance_cote_km (km) : distance à la côte.
+- sst_c (°C) : température de surface de la mer.
+- chlorophylle_mgm3 (mg/m³) : concentration en chlorophylle.
+- nb_groupes_observes : nombre de groupes de cétacés détectés sur le transect.
+- taille_groupe_moyenne (individus par groupe) : taille moyenne des groupes, renseignée uniquement
+  si au moins un groupe a été vu.
+- presence : au moins un groupe observé sur le transect (0, 1).
+- lon, lat (degrés décimaux, WGS84, EPSG:4326) : position du centre du transect.
+
+
+Voir pour la loi de Poisson
+glm(mesure~facteurs, family = poisson)
+
+##Abondance réelle -> faire coincider effort * conditions d'observation (état mer ET saisons)
+
+```{r}
+#ne vérifie pas les conditions d'application
+
+regeffetasai1 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$etat_mer_beaufort*Cetaces_Transects$saison)
+
+regeffetasai1
+
+shapiro.test(residuals(regeffetasai1))
+
+anova(regeffetasai1)
+
+summary(anova(regeffetasai1))
+```
+
+```{r}
+regeffetasai2 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$etat_mer_beaufort+Cetaces_Transects$saison)
+
+regeffetasai2
+
+anova(regeffetasai2)
+
+summary(anova(regeffetasai2))
+```
+
+```{r}
+autoplot(regeffetasai1)
+```
+
+```{r}
+autoplot(regeffetasai2)
+```
+
+```{r}
+#Pas besoin des glm
+glm1 <- glm(Cetaces_Transects$effort_km ~ Cetaces_Transects$etat_mer_beaufort+Cetaces_Transects$saison)
+
+shapiro.test(residuals(glm1))
+
+glm2 <- glm(Cetaces_Transects$effort_km ~ Cetaces_Transects$etat_mer_beaufort*Cetaces_Transects$saison)
+
+shapiro.test(residuals(glm2))
+
+anova(glm1, glm2, test="Chisq")
+```
+
+```{r}
+plot(effort_km ~ etat_mer_beaufort * saison, data =
+  Cetaces_Transects)
+```
+
+```{r}
+plot(effort_km ~ etat_mer_beaufort + saison, data =
+  Cetaces_Transects)
+```
+
+```{r}
+regeffsaisec1 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$saison*Cetaces_Transects$secteur)
+
+regeffsaisec1
+
+anova(regeffsaisec1)
+
+summary(anova(regeffsaisec1))
+```
+
+```{r}
+regeffsaisec2 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$saison + Cetaces_Transects$secteur)
+
+regeffsaisec2
+
+anova(regeffsaisec2)
+
+summary(anova(regeffsaisec2))
+```
+
+```{r}
+glm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$effort_km)
+```
+
+```{r}
+regeffesp <- lm(effort_km ~ espece_dominante, data = Cetaces_Transects)
+regeffesp
+anova(regeffesp)
+summary(anova(regeffesp))
+
+autoplot(regeffesp)
+
+```
+
+```{r}
+regnbgeffeta1 <- glm(nb_groupes_observes ~ effort_km*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regnbgeffeta1
+
+shapiro.test(residuals(regnbgeffeta1))
+
+deviance(regnbgeffeta1)/df.residual(regnbgeffeta1)
+#résultat >1 donc c'est surdispersé, on ne peut pas utiliser poisson dans ce cas-là
+
+anova(regnbgeffeta1)
+summary(anova(regnbgeffeta1))
+plot(regnbgeffeta1)
+```
+
+```{r}
+regtaieffeta <- glm(taille_groupe_moyenne ~ effort_km*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regtaieffeta
+
+shapiro.test(residuals(regtaieffeta))
+
+deviance(regtaieffeta)/df.residual(regtaieffeta)
+
+anova(regtaieffeta)
+summary(anova(regtaieffeta))
+plot(regtaieffeta)
+```
+
+

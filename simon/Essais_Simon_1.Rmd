@@ -1,0 +1,325 @@
+---
+title: "Essais_Simon"
+output: html_document
+---
+```{r}
+#View(Cetaces_Transects)
+#library(FactoMineR)
+#library(factoextra)
+#library(tidyverse)
+```
+
+```{r}
+#Shapiro tests to let me believe I'm useful
+#Test de shapiro pour vérifier la normalité des variables quanti
+#Toutes les normalités sont vérifiées btw
+shapiro.test(Cetaces_Transects$effort_km)
+shapiro.test(Cetaces_Transects$profondeur_m)
+shapiro.test(Cetaces_Transects$distance_cote_km)
+shapiro.test(Cetaces_Transects$sst_c)
+shapiro.test(Cetaces_Transects$taille_groupe_moyenne)
+shapiro.test(Cetaces_Transects$chlorophylle_mgm3)
+shapiro.test(Cetaces_Transects$nb_groupes_observes)
+```
+
+```{r}
+#Tests de Bartlett pour vérifier l'homogénéité des variances
+# Variable effort d'échantillonnage (km)
+#(classés de la + grde à la + petite p-value)
+
+bartlett.test(Cetaces_Transects$effort_km ~ Cetaces_Transects$etat_mer_beaufort)
+bartlett.test(Cetaces_Transects$effort_km ~ Cetaces_Transects$espece_dominante)
+bartlett.test(Cetaces_Transects$effort_km ~ Cetaces_Transects$secteur)
+bartlett.test(Cetaces_Transects$effort_km ~ Cetaces_Transects$saison)
+```
+
+```{r}
+#Coefficients de Pearson
+cor.test(x = Cetaces_Transects$effort_km, y = Cetaces_Transects$taille_groupe_moyenne)
+```
+
+```{r}
+#Comparer des données nominales (données quali non-ordonnables)
+#Test du chi2 d'indépendance : On souhaite vérifier que l'indépendance des distributions en
+#Est-ce que l'état de la mer
+#H0 : L'état de la mer est le même pour chaque sp dominante
+#
+chisq.test(Cetaces_Transects$espece_dominante, Cetaces_Transects$etat_mer_beaufort)
+chisq.test(Cetaces_Transects$espece_dominante, Cetaces_Transects$etat_mer_beaufort)$expected
+
+chisq.test(Cetaces_Transects$espece_dominante, Cetaces_Transects$nb_groupes_observes)
+chisq.test(Cetaces_Transects$espece_dominante, Cetaces_Transects$nb_groupes_observes)$expected
+```
+
+```{r}
+#ANOVA and LM on some stuff, idk what I'm doing anyway
+
+#nb grp observés ~ état mer beaufort
+#Le nombre de groupe observé dépend-il de l'état de la mer ?
+
+ lm(nb_groupes_observes ~ etat_mer_beaufort, data = Cetaces_Transects)
+anova(lm(nb_groupes_observes ~ etat_mer_beaufort, data = Cetaces_Transects))
+summary(anova(lm(nb_groupes_observes ~ etat_mer_beaufort, data = Cetaces_Transects)))
+
+#Nb grps observé est un comptage donc pas vraiment possible d'en faire une ANOVA (ou ANCOVA)
+```
+
+```{r}
+#effort (km) ~ secteur
+#Est-ce que l'effort d'échantillonnage dépend du secteur ?
+
+lm(effort_km ~ secteur, data = Cetaces_Transects)
+anova(lm(effort_km ~ secteur, data = Cetaces_Transects))
+summary(anova(lm(effort_km ~ secteur, data = Cetaces_Transects)))
+```
+
+```{r}
+#chlorophylle ~ secteur
+#Si la chlorophylle dépend du secteur, peut-être que cela modifie la concentration en (phyto)plancton et donc l'abondance de cétacés dans les transects ?
+
+lm(chlorophylle_mgm3 ~ secteur, data = Cetaces_Transects)
+anova(lm(chlorophylle_mgm3 ~ secteur, data = Cetaces_Transects))
+summary(anova(lm(chlorophylle_mgm3 ~ secteur, data = Cetaces_Transects)))
+
+#Secteur profondeur et distance à la côte +- à la même chose ? Quelle est la meilleure ? La + utile ?
+```
+
+```{r}
+#On réalise des corrélations 2 à 2 pour voir s'il peut y avoir des liens entre les variables
+pairs(~ Cetaces_Transects$distance_cote_km
+      + Cetaces_Transects$effort_km
+      + Cetaces_Transects$etat_mer_beaufort
+      + Cetaces_Transects$chlorophylle_mgm3
+      + Cetaces_Transects$profondeur_m
+      + Cetaces_Transects$taille_groupe_moyenne
+      + Cetaces_Transects$nb_groupes_observes)
+```
+
+```{r}
+#On réalise des corrélations 2 à 2 pour voir s'il peut y avoir des liens entre les variables
+pairs(~ Cetaces_Transects$distance_cote_km
+      *Cetaces_Transects$effort_km
+      *Cetaces_Transects$etat_mer_beaufort
+      *Cetaces_Transects$chlorophylle_mgm3
+      *Cetaces_Transects$profondeur_m
+      *Cetaces_Transects$taille_groupe_moyenne
+      *Cetaces_Transects$nb_groupes_observes)
+#J'ai "multiplié" au lieu "d'aditionner" mais je ne vois pas de différence, c'est normal ?
+```
+
+```{r}
+#Corrélation 2 à 2 plus lisible d'après le TP
+ggpairs(Cetaces_Transects$distance_cote_km
+      + Cetaces_Transects$effort_km
+      + Cetaces_Transects$etat_mer_beaufort
+      + Cetaces_Transects$chlorophylle_mgm3
+      + Cetaces_Transects$profondeur_m
+      + Cetaces_Transects$taille_groupe_moyenne
+      + Cetaces_Transects$nb_groupes_observes)
+#ça marche pas parce que GGplot ou je ne sais quelle commande c'est du linéaire A, scrogneugneu
+```
+
+```{r}
+#ANCOVA
+#Peut-on expliquer le nb de grps observés ~ du secteur * l'effort ?
+lm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$secteur*Cetaces_Transects$effort_km)
+summary(lm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$secteur*Cetaces_Transects$effort_km))
+
+#Même pb avec les comptages des nb de grps observés
+```
+
+```{r}
+#ANCOVA
+#Peut-on expliquer le nb grps observés ~ saisonnalité * chl ?
+lm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$saison*Cetaces_Transects$chlorophylle_mgm3)
+summary(lm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$saison*Cetaces_Transects$chlorophylle_mgm3))
+```
+
+```{r}
+#ACP
+#1. Préparation des données
+
+#Utiliser l'identifiant du transect comme nom de ligne
+rownames(Cetaces_Transects) <- Cetaces_Transects$id
+Cetaces_Transects$id <- NULL
+
+#Conversion des variables en facteurs
+Cetaces_Transects$secteur <- as.factor(Cetaces_Transects$secteur)
+Cetaces_Transects$saison <- as.factor(Cetaces_Transects$saison)
+Cetaces_Transects$espece_dominante <- as.factor(Cetaces_Transects$espece_dominante)
+Cetaces_Transects$presence <- as.factor(Cetaces_Transects$presence)
+#2. ACP
+# On pose ds ACP(scale.unit = TRUE) pour centrer et réduire
+
+res_acp <- PCA(
+  Cetaces_Transects,
+  quanti.sup = NULL,
+  quali.sup = c("secteur", "saison", "espece_dominante", "presence"),
+  scale.unit = TRUE,
+  graph = FALSE)
+```
+
+```{r}
+#3. Visualisation des résultats
+# A. Eboulis des valeurs propres (% de variance expliquée par chaque axe)
+fviz_eig(
+  res_acp, 
+  addlabels = TRUE, 
+  ylim = c(0, 50),
+  barfill = "#2E9FDF", 
+  barcolor = "#2E9FDF"
+) + labs(title = "Variance expliquée par axe", x = "Composantes principales", y = "% de variance")
+```
+```{r}
+# B. Cercle des corrélations des variables
+fviz_pca_var(
+  res_acp,
+  col.var = "contrib", # Couleur basée sur la contribution à l'axe
+  gradient.cols = c("#00AFBB", "#E7B800", "#FC4E07"),
+  repel = TRUE
+) + labs(title = "Cercle des corrélations des variables environnementales")
+#Ici, l'axe 1 explique 34,6 % et l'axe 2 13,3 %. Ce plan factoriel résume 47,9 % de l'info totale du jeu de données
+
+#Plus les flèches sont proches, plus il y a une corrélation positive forte (2 variables qui augmentent ensemble)
+#Plus les flèches sont opposées (180°) plus il y a une corrélation négative forte
+#Un angle droit (90°) indique une indépendance entre les variables
+
+#Qualité de représentation (cos2) : Plus la flèche s'abord du bord du cercle, mieux elle est représentée sur le plan. Une variable proche de l'origine es mmal représentée sur les axes
+
+#Contribution aux axes : Identifier quelles variables "construisent" chaque axe
+```
+```{r}
+# C. Projection des individus (transects) selon le secteur marin avec ellipses de confiance
+fviz_pca_ind(
+  res_acp,
+  geom.ind = "point",
+  col.ind = Cetaces_Transects$secteur,
+  palette = "jco",
+  addEllipses = TRUE,
+  ellipse.level = 0.95,
+  legend.title = "Secteur",
+  repel = TRUE
+) + labs(title = "Structure des transects par secteur bathymétrique")
+```
+
+```{r}
+# D. Projection selon la présence/absence de cétacés
+fviz_pca_ind(
+  res_acp,
+  geom.ind = "point",
+  col.ind = Cetaces_Transects$presence,
+  palette = c("#E7B800", "#00AFBB"),
+  addEllipses = TRUE,
+  legend.title = "Présence"
+) + labs(title = "Distribution des observations vs absences sur le plan factoriel")
+```
+
+```{r}
+# E. Biplot (Variables + Transects)
+fviz_pca_biplot(
+  res_acp, 
+  label = "var", 
+  habillage = "secteur", 
+  addEllipses = TRUE
+)
+```
+
+```{r}
+#5. Extraction et interprétation numérique
+#Pourcentage de variance par axe
+head(res_acp$eig)
+
+#Contributions des variables aux axes 1 et 2 (%)
+res_acp$var$contrib
+
+#Qualité de représentation des variables (cos2)
+res_acp$var$cos2
+```
+
+#nMDS 
+
+Positionnement non métrique multidimensionnel.
+Méthode *non métrique* basée sur le *rang des dissimilarités*. Utiliser des indices de distance biologiques adaptés aux communautés d'espèces.
+e.g. indice de *Bray-Curtis* (abondances) ou indice de *Jaccard* (présence/absence)
+
+1. Approche communautaire : Comment se regroupe les secteurs marins en fonctions des espèces de cétacés qui y sont observées ?
+
+2. Approche environnementale : Comment se positionnent les transects dans un espace environnemental non linéaire, et quelles espèces y sont associées ?
+
+```{r}
+#Packages for nMDS
+library(vegan)
+library(tidyverse)
+
+# Charger les données
+#donnees <- read.csv("Cetaces_Transects.csv", sep = ";", dec = ".", stringsAsFactors = FALSE)
+#donnees <- Cetaces_Transects
+```
+
+```{r}
+# OPTION A : nMDS sur la composition en espèces par secteur marin
+
+# 1. Création d'une table d'abondance (nombre de groupes par espèce et par secteur)
+matrice_especes <- Cetaces_Transects %>%
+  filter(espece_dominante != "Aucune") %>%
+  group_by(secteur, espece_dominante) %>%
+  summarise(abondance = sum(nb_groupes_observes), .groups = "drop") %>%
+  pivot_wider(names_from = espece_dominante, values_from = abondance, values_fill = 0) %>%
+  column_to_rownames("secteur")
+```
+
+```{r}
+# 2. Exécution du nMDS (Indice de Bray-Curtis)
+nmds_bio <- metaMDS(matrice_especes, distance = "bray", k = 2, trymax = 100)
+```
+
+```{r}
+# 3. Vérification de la qualité de l'ajustement (STRESS)
+cat("Valeur du stress (Bio) :", nmds_bio$stress, "\n")
+```
+
+```{r}
+# 4. Graphique de l'ordination espèces / secteurs
+plot(nmds_bio, type = "n", main = "nMDS - Dissimilarité des secteurs (Bray-Curtis)")
+text(nmds_bio, display = "sites", col = "darkblue", font = 2, cex = 1.1)   # Secteurs
+text(nmds_bio, display = "species", col = "red", font = 3, cex = 0.9)      # Espèces
+```
+
+```{r}
+# B : nMDS environnemental sur l'ensemble des transects
+
+# 1. Sélection des variables quantitatives environnementales centrées-réduites
+
+matrice_env <- donnees %>%
+  select(profondeur_m, distance_cote_km, sst_c, chlorophylle_mgm3, effort_km) %>%
+  scale()
+```
+
+```{r}
+# 2. Exécution du nMDS (Distance Euclidienne)
+nmds_env <- metaMDS(matrice_env, distance = "euclidean", k = 2, trymax = 100)
+
+cat("Valeur du stress (Env) :", nmds_env$stress, "\n")
+```
+```{r}
+# 3. Projection des facteurs qualitatifs (Secteur et Espèces) avec la fonction envfit()
+fit_secteur <- envfit(nmds_env, donnees$secteur, permutations = 999)
+fit_espece  <- envfit(nmds_env, donnees$espece_dominante, permutations = 999)
+```
+
+```{r}
+# 4. Visualisation
+plot(nmds_env, type = "n", main = "nMDS Environnemental et répartition des Cétacés")
+points(nmds_env, display = "sites", col = as.factor(donnees$secteur), pch = 16, cex = 0.7)
+plot(fit_secteur, col = "blue", lwd = 2)
+plot(fit_espece, col = "darkred", lwd = 2)
+```
+
+```{r}
+# 4. Visualisation
+plot(nmds_env, type = "n", main = "nMDS Environnemental et répartition des Cétacés")
+points(nmds_env, display = "sites", col = as.factor(donnees$secteur), pch = 16, cex = 0.7)
+plot(fit_secteur, col = "blue", lwd = 2)
+plot(fit_espece, col = "darkred", lwd = 2)
+```
+

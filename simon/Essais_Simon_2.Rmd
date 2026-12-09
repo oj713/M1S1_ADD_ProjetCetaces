@@ -1,0 +1,94 @@
+---
+title: "Essais_Simon_2"
+output: html_document
+---
+
+```{r}
+#Compter le nombre de NA dans un jeu de données
+sum(is.na(Cetaces_Transects))
+
+#nombre de NA dans chaque colonne
+colSums(is.na(Cetaces_Transects))
+
+```
+
+```{r}
+lm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$saison*Cetaces_Transects$chlorophylle_mgm3)
+summary(lm(Cetaces_Transects$nb_groupes_observes ~ Cetaces_Transects$saison*Cetaces_Transects$chlorophylle_mgm3))
+```
+
+```{r}
+
+ggplot(Cetaces_Transects, aes(x = effort_km, y = etat_mer_beaufort)) +
+  geom_boxplot() +
+  labs(
+    x = "Effort (km)",
+    y = "Etat de la mer de Beaufort"
+  )
+```
+
+```{r}
+#Histogramme avec courbe de densité normale
+ggplot(Cetaces_Transects, aes(x = effort_km)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 1,
+                 fill = "grey", color = "black", alpha = 0.7) +
+  stat_function(fun = dnorm,
+                args = list(mean = mean(Cetaces_Transects$effort_km),
+                            sd = sd(Cetaces_Transects$effort_km)),
+                color = "red", linewidth = 1) +
+  labs(x = "Profondeur (m)", y = "Densité") +
+  theme_minimal()
+
+# QQ-plot
+ggplot(Cetaces_Transects, aes(sample = effort_km)) +
+  stat_qq(color = "blue") +
+  stat_qq_line(color = "red") +
+  labs(x = "Quantiles théoriques", y = "Quantiles observés") +
+  theme_minimal()
+```
+
+```{r}
+#Histogramme avec courbe de densité normale
+ggplot(Cetaces_Transects, aes(x = taille_groupe_moyenne)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 1,
+                 fill = "grey", color = "black", alpha = 0.7) +
+  stat_function(fun = dnorm,
+                args = list(mean = mean(Cetaces_Transects$taille_groupe_moyenne),
+                            sd = sd(Cetaces_Transects$taille_groupe_moyenne)),
+                color = "red", linewidth = 1) +
+  labs(x = "Taille moyenne groupe", y = "Densité") +
+  theme_minimal()
+
+# QQ-plot
+ggplot(Cetaces_Transects, aes(sample = taille_groupe_moyenne)) +
+  stat_qq(color = "blue") +
+  stat_qq_line(color = "red") +
+  labs(x = "Quantiles théoriques", y = "Quantiles observés") +
+  theme_minimal()
+```
+
+```{r}
+#Histogramme avec courbe de densité normale
+ggplot(Cetaces_Transects, aes(x = distance_cote_km)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 1,
+                 fill = "grey", color = "black", alpha = 0.7) +
+  stat_function(fun = dnorm,
+                args = list(mean = mean(Cetaces_Transects$distance_cote_km),
+                            sd = sd(Cetaces_Transects$distance_cote_km)),
+                color = "red", linewidth = 1) +
+  labs(x = "Taille moyenne groupe", y = "Densité") +
+  theme_minimal()
+# QQ-plot
+ggplot(Cetaces_Transects, aes(sample = distance_cote_km)) +
+  stat_qq(color = "blue") +
+  stat_qq_line(color = "red") +
+  labs(x = "Quantiles théoriques", y = "Quantiles observés") +
+  theme_minimal()
+```
+
+```{r}
+na.pass(Cetaces_Transects$taille_groupe_moyenne)
+#create matrix of plots for numeric variables only
+ggpairs(Cetaces_Transects, columns = c('effort_km', 'profondeur_m', 'distance_cote_km', 'sst_c', 'chlorophylle_mgm3', 'taille_groupe_moyenne'))
+```
+
