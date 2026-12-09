@@ -146,7 +146,7 @@ plot(regnbgeffeta1)
 ```
 
 ```{r}
-regtaieffeta <- glm(taille_groupe_moyenne ~ effort_km*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regtaieffeta <- glm(taille_groupe_moyenne ~ log(effort_km)*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
 regtaieffeta
 
 shapiro.test(residuals(regtaieffeta))
@@ -158,5 +158,18 @@ summary(anova(regtaieffeta))
 plot(regtaieffeta)
 ```
 
-presence absence et le nb d'individus
+essayer avec le log si les conditions sont respectées
+
+```{r}
+regtaieffeta <- glm(taille_groupe_moyenne ~ log(effort_km)*etat_mer_beaufort, family = poisson, data = Cetaces_Transects)
+regtaieffeta
+
+shapiro.test(residuals(regtaieffeta))
+
+deviance(regtaieffeta)/df.residual(regtaieffeta)
+
+anova(regtaieffeta)
+summary(anova(regtaieffeta))
+plot(regtaieffeta)
+```
 

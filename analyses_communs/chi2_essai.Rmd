@@ -173,3 +173,16 @@ table8
 
 ```
 
+```{r}
+table9 <- table(Cetaces_Transects[, c("secteur", "nb_groupes_observes")])
+# Permet de sélectionner les valeurs individuels des colonnes "secteur" et "nb_groupes_observes"
+table9
+#Règle de Cochran non respectée
+```
+
+```{r}
+table10 <- table(Cetaces_Transects[, c("saison", "nb_groupes_observes")])
+# Permet de sélectionner les valeurs individuels des colonnes "secteur" et "nb_groupes_observes"
+table10
+#Règle de Cochran non respectée
+```
