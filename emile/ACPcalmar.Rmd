@@ -17,6 +17,7 @@ suppressPackageStartupMessages({
   library(rstatix)
   library(dplyr)
   library(ggrepel)
+  library(GGally)
 })
 
 ### chargement du jeu de donnée
