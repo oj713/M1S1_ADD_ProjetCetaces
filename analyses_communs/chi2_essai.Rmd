@@ -31,13 +31,24 @@ chisq.test(table1, correct = F)$expected
 chisq.test(table1, correct = F)
 
 # La p-value < 0,05
-# On rejette l'hypothèse H0 il y a bien un lien entre l'espèce dominante et le secteur
+# On rejette l'hypothèse H0
+# Il y a bien un lien entre l'espèce dominante et le secteur
 
 ```
 
+```{r}
+table(Cetaces_Transects[,c("espece_dominante", "secteur")]) |>
+  as.data.frame() |>
+  rownames_to_column() |>
+  select(-rowname) |>
+  ggplot(aes(x=espece_dominante, y=secteur, fill = Freq)) +
+  geom_tile() +
+  scale_fill_viridis()
+```
 
 ```{r}
 table2 <- table(Cetaces_Transects[, c("espece_dominante", "saison")])
+# Permet de sélectionner les valeurs individuels des colonnes "espece_dominante" et "saison"
 
 # H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
 # H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
@@ -49,12 +60,12 @@ chisq.test(table2, correct = F)$expected
 chisq.test(table2, correct = F)
 # La p-value > 0,05
 # On ne rejette pas l'hypothèse H0
-# Les distributions de chaque espèce ne change pas en fonction de la saison
+# Les distributions de chaque espèce ne changent pas en fonction de la saison
 ```
 
 ```{r}
 table3 <- table(Cetaces_Transects[, c("saison", "secteur")])
-# Permet de sélectionner les valeurs individuels des colonnes "espece_dominante" et "secteur"
+# Permet de sélectionner les valeurs individuels des colonnes "saison" et "secteur"
 
 # H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
 # H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
@@ -67,8 +78,7 @@ chisq.test(table3, correct = F)
 
 # La p-value > 0,05
 # On ne rejette pas l'hypothèse H0
-# Les distributions de chaque espèce ne change pas en fonction de la saison
-
+# Les distributions de chaque secteur ne changent pas en fonction de la saison
 ```
 
 ```{r}
@@ -82,5 +92,84 @@ table4
 chisq.test(table4, correct = F)$expected
 # Règle de Cochran non respectée
 ```
+```{r}
+table5 <- table(Cetaces_Transects[, c("presence", "secteur")])
+# Permet de sélectionner les valeurs individuels des colonnes "presence" et "secteur"
 
+# H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
+# H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
+
+table5
+chisq.test(table5, correct = F)$expected
+# Règle de Cochran respectée
+
+chisq.test(table5, correct = F)
+
+# La p-value < 0,05
+# On rejette l'hypothèse H0
+# Les distributions de présence et absence dépendent du secteur
+```
+```{r}
+table(Cetaces_Transects[,c("presence", "secteur")]) |>
+  as.data.frame() |>
+  rownames_to_column() |>
+  select(-rowname) |>
+  ggplot(aes(x=presence, y=secteur, fill = Freq)) +
+  geom_tile() +
+  scale_fill_viridis()
+```
+
+```{r}
+table6 <- table(Cetaces_Transects[, c("presence", "saison")])
+# Permet de sélectionner les valeurs individuels des colonnes "presence" et "saison"
+
+# H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
+# H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
+
+table6
+chisq.test(table6, correct = F)$expected
+# Règle de Cochran respectée
+
+chisq.test(table6, correct = F)
+
+# La p-value > 0,05
+# On ne rejette pas l'hypothèse H0
+# Les distributions de présence ne dépendent pas de la saison
+```
+
+```{r}
+table7 <- table(Cetaces_Transects[, c("presence", "etat_mer_beaufort")])
+# Permet de sélectionner les valeurs individuels des colonnes "presence" et "etat_mer_beaufort"
+
+# H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
+# H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
+
+table7
+chisq.test(table7, correct = F)$expected
+# Règle de Cochran respectée
+
+chisq.test(table7, correct = F)
+
+# La p-value < 0,05
+# On rejette l'hypothèse H0
+# Les distributions de présence et absence dépendent de l'état de la mer
+```
+```{r}
+table(Cetaces_Transects[,c("presence", "etat_mer_beaufort")]) |>
+  as.data.frame() |>
+  rownames_to_column() |>
+  select(-rowname) |>
+  ggplot(aes(x=presence, y=etat_mer_beaufort, fill = Freq)) +
+  geom_tile() +
+  scale_fill_viridis()
+```
+
+
+```{r}
+table8 <- table(Cetaces_Transects[, c("etat_mer_beaufort", "nb_groupes_observes")])
+# Permet de sélectionner les valeurs individuels des colonnes "etat_mer_beaufort" et "nb_groupes_observes"
+table8
+#Règle de Cochran non respectée
+
+```
 
