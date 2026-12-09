@@ -1,5 +1,41 @@
 ---
 title: "chi2_essai"
-output: html_document
+output: html_document:
+  toc: true
 ---
+# Hypothèse de base
+
+Chi2 de contigence - lien entre espèce principale et secteur ?
+
+# Infos de base Chi2
+
+Des effectifs théoriques sont calculés à partir de la table de contingence
+- Il faut que 80% de ces effectifs théoriques soient supérieurs à 5 : c’est le critère de Cochran
+- Si ce n’est pas respecté, on peut faire le test exact de Fisher (qui n’a pas de conditions mais est légèrement moins puissant) avec la fonction fisher.test (qui ne fait donc pas le test de Fisher-Snedecor) ou un khi2 par ré-échantillonnage
+
+#Test
+
+```{r}
+table1 <- table(Cetaces_Transects[, c("espece_dominante", "secteur")])
+# Permet de sélectionner les valeurs individuels des colonnes "espece_dominante" et "secteur"
+
+# H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
+# H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
+
+table1
+chisq.test(table1, correct = F)$expected
+# Règle de Cochran respectée
+
+chisq.test(table1, correct = F)
+
+# La p-value < 0,05
+# On rejette l'hypothèse H0 il y a bien un lien entre l'espèce dominante et le secteur
+
+```
+
+
+```{r}
+table2 <- table(Cetaces_Transects[, c("espece_dominante", "saison")])
+
+```
 
