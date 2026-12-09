@@ -6,4 +6,4 @@
 
 - meilleure variable explicative entre profondeur, distance de cote, et secteur
 
-- glm avec les variables environnmentales
+- glm avec les variables environnementales

@@ -157,4 +157,5 @@ summary(anova(regtaieffeta))
 plot(regtaieffeta)
 ```
 
+presence absence et le nb d'individus
 

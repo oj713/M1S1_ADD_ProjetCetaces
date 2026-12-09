@@ -5,7 +5,9 @@ output: html_document:
 ---
 # Hypothèse de base
 
-Chi2 de contigence - lien entre espèce principale et secteur ?
+*Chi2 de contigence*
+- lien entre espèce dominante et secteur ?
+- lien entre espèce dominante et saison ?
 
 # Infos de base Chi2
 
@@ -36,6 +38,35 @@ chisq.test(table1, correct = F)
 
 ```{r}
 table2 <- table(Cetaces_Transects[, c("espece_dominante", "saison")])
+
+# H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
+# H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
+
+table2
+chisq.test(table2, correct = F)$expected
+# Règle de Cochran respectée
+
+chisq.test(table2, correct = F)
+# La p-value > 0,05
+# On ne rejette pas l'hypothèse H0
+
+```
+
+```{r}
+table1 <- table(Cetaces_Transects[, c("espece_dominante", "secteur")])
+# Permet de sélectionner les valeurs individuels des colonnes "espece_dominante" et "secteur"
+
+# H0 : pas de lien entre lignes et colonnes (mesure et facteur en pratique)
+# H1 : lien entre lignes et colonnes (mesure et facteur en pratique)
+
+table1
+chisq.test(table1, correct = F)$expected
+# Règle de Cochran respectée
+
+chisq.test(table1, correct = F)
+
+# La p-value < 0,05
+# On rejette l'hypothèse H0 il y a bien un lien entre l'espèce dominante et le secteur
 
 ```
 
