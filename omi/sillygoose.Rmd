@@ -16,6 +16,7 @@ suppressPackageStartupMessages({
   library(viridis)
   library(ggpubr)
   library(rstatix)
+  library(DescTools)
 })
 
 cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
@@ -256,5 +257,177 @@ list("species:season" = species_season, "season" = season, "base" = stepped_res)
 ```
 Avec ces AICs, on peut voir que l'effet de saison est minimal sur l'aic. On peut l'omettre pour cette première partie.
 
+## Création d'une variable résumatrice
 
+Les mesures d'abondance observées dans les jeux de données ne sont pas, à une variable seule, résumatrices de la densité des cétacés dans une région donnée. Le nombre de groupes observés dépend de l'éffort d'échantillonage, et la taille moyenne de groupe n'a pas de sens comme terme de densité à elle seule. 
+
+### Échec: "ind_obs_km"
+
+Pour pouvir tirer des conclusions de la densité des observations des espèces, on crée une nouvelle variable `ind_obs_km`, une variable quantitative continue qui est calculé comme le nombre moyen des cétacés observés par kilomètre de l'observation.
+
+```{r}
+cetaces_m <- cetaces |>
+  mutate(ind_obs_km = ifelse(nb_groupes_observes > 0, 
+                             nb_groupes_observes * taille_groupe_moyenne / effort_km, 
+                             0))
+
+summary(cetaces_m$ind_obs_km)
+
+xybounds <- list(
+  "x" = c(min(cetaces$lon), max(cetaces$lon)),
+  "y" = c(min(cetaces$lat), max(cetaces$lat))
+)
+
+ggplot(data = cetaces_m, aes(x = lon, y = lat)) +
+  geom_polygon(data = map_data("world"), aes(long, lat, group = group), fill = "lightgray", col = "gray") +
+  coord_sf(xlim = xybounds$x, ylim = xybounds$y, expand = TRUE) +
+  theme_bw() +
+  geom_point(aes(col = ind_obs_km), alpha = 0.7) +
+  scale_color_viridis(direction = -1) +
+  labs(x = "Longitude", y = "Latitude", col = "Individus par km", title = "Quantité moyen des observations de cétacés par kilomètre")
+
+hist(cetaces_m$ind_obs_km, breaks = 20)
+```
+Un point sort des yeux comme un point exceptionnel. Examinons-le.
+
+```{r}
+cetaces_m[which.max(cetaces_m$ind_obs_km),]
+```
+
+Est-ce qu'il y a quelque chose on devrait dire ici ou non?? jsp trop. TODO
+
+La définition du nombre des individus observés par kilomètre comprend implicitement la variation du à l'éffort d'échantillonage et la taille moyenne des groupes. Cette variable devrait être liée à l'état de mer, comme on a vu avec le nombre de groupes observés.
+
+```{r}
+ggplot(data = cetaces_m, aes(x = etat_mer_beaufort, group = etat_mer_beaufort, y = log(ind_obs_km + 1), fill = etat_mer_beaufort)) +
+  geom_boxplot() + 
+  scale_fill_viridis() + 
+  labs(x = "État de mer (Beaufort)", y = "log(Individus observés par km + 1)", title = "État de mer vs. Individus observés") +
+  theme_bw() + theme(legend.position = "none")
+```
+
+
+`ind_obs_km` est une variable quantitative continue et l'état de mer est une variable qualitative ordinale. Ainsi, on utilise un ANOVA.
+
+```{r}
+ind_vs_etatmer <- aov(ind_obs_km ~ etat_mer_beaufort, data = cetaces_m)
+```
+
+Vérifions les conditions d'utilisation de l'ANOVA: l'indépendance des échantillons, la normalité des résidus, et l'homoscédascité des résidus.
+
+TODO: confus avec la normalité ici
+
+```{r}
+# Indépendence des échantillons - p-value > 0.05, les échantillons sont indépendants
+DurbinWatsonTest(ind_vs_etatmer)
+
+count(cetaces_m, etat_mer_beaufort)
+
+# Normalité - p-value < 0.05, les résidus ne sont pas normales
+shapiro.test(residuals(ind_vs_etatmer))
+
+# QQ Test
+plot(ind_vs_etatmer, which = c(2, 3))
+```
+On observe que le test Shapiro-Wilk réjète l'hypothèse nulle avec p-value < 2.2e-16 et que le QQ-plot montre une forte asymétrie à droite. Ainsi, la condition de normalité n'est pas respectée.
+
+Pour pouvoir analyser les données, on commence par essayer les transformations des données pour créer de la normalité.
+
+```{r}
+get_transformations <- function(data) {
+  list(
+    "normal" = lm(ind_obs_km ~ etat_mer_beaufort, data = data),
+    "log" = lm(log(ind_obs_km + 1) ~ etat_mer_beaufort, data = data),
+    "sqrt" = lm(sqrt(ind_obs_km) ~ etat_mer_beaufort, data = data),
+    "invers" = lm((1/(ind_obs_km + 1)) ~ etat_mer_beaufort, data = data)
+  )
+}
+
+transformations_cetaces <- get_transformations(cetaces_m)
+
+transformations_cetaces |> sapply(\(r) shapiro.test(residuals(r))$p.value)
+
+transformations_cetaces |> sapply(\(r) plot(r, which = 2))
+```
+
+Les transformations réduisent l'intensité de la déviation dans les QQplots mais ne réussisent pas à instaurer la normalité. Et si on ne considerait que les données avec observation des cétaces?
+
+```{r}
+transformations_ponly <- get_transformations(cetaces_m |> filter(presence))
+
+transformations_ponly |> sapply(\(r) shapiro.test(residuals(r))$p.value)
+```
+
+Malheureusement il semble que les données ne puissent pas être transformées pour devenir normales. Ce résultat est attendu donnée la distribution initiale de la variable, qui ne suit clairement pas la loi normale.
+
+Vu que la normalité n'est pas respectée, on est obligé de considerer une technique non-parametrique, par exemple l'ANOVA de Welch ou l'ANOVA à mesure répétées. Pour pouvoir retenir le point de vue d'ANOVA et comparer les moyennes des groupes, on conduit un test avec l'ANOVA à mésures répétées.
+
+```{r}
+kruskal.test(ind_obs_km ~ etat_mer_beaufort,
+             data = cetaces_m)
+
+library(lmPerm)
+
+ind_etat_perm <- aovp(
+  ind_obs_km ~ etat_mer_beaufort,
+  data = cetaces_m,
+  Ca=999
+)
+
+summary(ind_etat_perm)
+```
+
+```{r}
+pairwise.wilcox.test(
+  cetaces_m$ind_obs_km,
+  cetaces_m$etat_mer_beaufort,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+```
+
+## Alternatif: `ind_obs`
+
+Un problème avec la répresentation normalisé par l'effort d'échantillonage est qu'on perdre un sens de précision. Si on observe 5 groupes dans 5 km dans un transect et 20 groupes dans 20 km dans un autre transect, ils ont tous les deux 1 groupe/km, pourtant le deuxième échantillon a plus de certitude. Ainsi on considère un autre variable, nombre des individus aperçus, et on le modélise en fonction de l'effort km.
+
+Notez qu'on trouve l'approximation du nombre des individus aperçus…
+
+```{r}
+cetaces <- cetaces |>
+  mutate(ind_obs = ifelse(nb_groupes_observes > 0, 
+                          floor(nb_groupes_observes * taille_groupe_moyenne),
+                          0))
+
+ggplot(data = cetaces, aes(x = lon, y = lat)) +
+  geom_polygon(data = map_data("world"), aes(long, lat, group = group), fill = "lightgray", col = "gray") +
+  coord_sf(xlim = xybounds$x, ylim = xybounds$y, expand = TRUE) +
+  theme_bw() +
+  geom_point(aes(col = ind_obs, alpha = effort_km)) +
+  scale_color_viridis(direction = -1) +
+  labs(x = "Longitude", y = "Latitude", col = "Individus", title = "# des observations de cétacés")
+
+hist(cetaces$ind_obs, breaks = 20)
+```
+`ind_obs` étant un comptage, on utilise un GLM. On essaie la distribution poisson, pourtant c fort probable que les données soient surdispersées.
+
+```{r}
+res <- glm(ind_obs ~ effort_km + etat_mer_beaufort + espece_dominante, data = cetaces, family = poisson(link = "log"))
+
+deviance(res) / df.residual(res)
+```
+
+On utilise ainsi un glm negative binomial
+
+```{r}
+res <- MASS::glm.nb(ind_obs ~ offset(log(effort_km)) + etat_mer_beaufort, data = cetaces)
+
+summary(res)
+```
+
+```{r}
+res <- MASS::glm.nb(ind_obs ~ effort_km + etat_mer_beaufort + 
+    espece_dominante + saison + etat_mer_beaufort:saison + espece_dominante:saison, data = cetaces)
+
+summary(res)
+```
 
