@@ -1,0 +1,146 @@
+---
+title: "meilleurevariabledeprofondeur"
+output: 
+  html_document:
+    toc: true
+---
+
+[multiple regression & null model](https://rcompanion.org/rcompanion/e_07.html)
+
+```{r}
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(tidyverse)
+  library(viridis)
+  library(ggpubr)
+  library(rstatix)
+  library(DescTools)
+})
+
+cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE, sep = ";", dec = ".", comment.char = "#") |>
+  mutate(across(c(secteur, saison), as.factor), 
+         presence = presence == 1, 
+         ind_obs = ifelse(nb_groupes_observes > 0, floor(nb_groupes_observes * taille_groupe_moyenne), 0))
+
+glimpse(cetaces)
+```
+
+Problématique: Dans nos jeux de données on a 3 variables qui répresentent approximativement la même information: `profondeur_m`, `distance_cote_km`,et `secteur`. Il faut éviter utiliser 2 de ces variables au même temps, parce que l'utilisation des variables hautement corrélés dans les analyses statistiques peut entrainer les problèmes tels que la mauvaise estimation des coefficients et les p-values surestimés.
+
+```{r}
+# La corrélation entre profondeur et distance de cote
+cor(cetaces$profondeur_m, cetaces$distance_cote_km)
+
+ggplot(cetaces, aes(x = secteur, group = secteur, y = profondeur_m, fill = secteur)) + geom_boxplot() + 
+  theme_bw() + theme(legend.position = "none")
+```
+
+**Question:** Quelle variable de contexte bathymétrique est la meilleure pour répresenter l'abondance des cétacés ?
+
+# Var d'obs + context bathymétrique
+
+On commence en faisant des experiences qu'avec les variables des conditions d'observation et le contexte bathymétrique. On considère aussi la logarithme de profondeur.
+
+```{r}
+cetaces <- cetaces |>
+  mutate(profondeur_log = log(profondeur_m))
+
+vars_bathy <- list(Profondeur = "profondeur_m", 
+                   ProfondeurLog = "profondeur_log",
+                   Secteur = "secteur", 
+                   DistanceCote = "distance_cote_km")
+
+mod_obs_cont <- vars_bathy |> lapply(
+  \(v) MASS::glm.nb(ind_obs ~ offset(log(effort_km)) + etat_mer_beaufort + get(v), data = cetaces)
+)
+
+mod_obs_cont |> lapply(summary)
+```
+
+On remarque que les coefficients de profondeur et de distance de côte ne sont pas significatifs, et parmi les coefficients de secteur seul le talus était significatif. 
+
+
+# Var d'obs + espece + context bathymétrique
+
+C'est possible que la réponse non-significative soit due à la paradoxe Simpson, i.e. l'effet d'une variable cachée. Par exemple, si les differentes types de l'espèce dominante ont des préferences différentes de contexte bathymétrique, les résultats générals n'auraient pas un signal conclusif.
+
+On sait déjà grâce au Test chi2 (/analyses_communs/chi2_essai.Rmd) qu'il y a un lien entre espèce principale et secteur.
+
+```{r}
+ggplot(cetaces, aes(x=espece_dominante, group=espece_dominante, fill=espece_dominante, y=profondeur_m)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none") + labs(title = "Profondeur vs. Espèce dominante")
+
+ggplot(cetaces, aes(x=espece_dominante, group=espece_dominante, fill=espece_dominante, y=distance_cote_km)) +
+  geom_boxplot() +
+  theme_bw() + theme(legend.position = "none") + labs(title = "Distance de côte vs. Espèce dominante")
+
+table(cetaces[,c("espece_dominante", "secteur")]) |>
+  as.data.frame() |>
+  rownames_to_column() |>
+  select(-rowname) |>
+  ggplot(aes(x=espece_dominante, y=secteur, fill = Freq)) +
+  geom_tile() +
+  scale_fill_viridis() + labs(title = "Secteur vs. Espèce dominante")
+```
+
+```{r}
+mod_obs_esp_cont <- vars_bathy |> lapply(
+  \(v) MASS::glm.nb(ind_obs ~ offset(log(effort_km)) + etat_mer_beaufort + espece_dominante*get(v), data = cetaces) |>
+    step(trace = F)
+)
+
+mod_obs_esp_cont |> lapply(summary)
+```
+
+## CETACES PRESENCE ONLY
+
+Et si on ne considerait que les presences ?
+
+```{r}
+mod_obs_esp_cont_pre <- vars_bathy |> lapply(
+  \(v) MASS::glm.nb(ind_obs ~ offset(log(effort_km)) + etat_mer_beaufort + espece_dominante*get(v), 
+                    data = cetaces |> filter(presence)) |>
+    step(trace = F)
+)
+
+mod_obs_esp_cont_pre |> lapply(summary)
+```
+
+# Plutôt avec presence/absence
+
+```{r}
+mod_obs_esp_cont_bi <- vars_bathy |> lapply(
+  \(v) glm(presence ~ offset(log(effort_km)) + etat_mer_beaufort + get(v), 
+           data = cetaces, family = binomial) |>
+    step(trace = F)
+)
+
+mod_obs_esp_cont_bi |> lapply(summary)
+
+# diff significative entre meilleure et pire ?
+anova(mod_obs_esp_cont_bi$Secteur, mod_obs_esp_cont_bi$Profondeur)
+
+# diff significative entre l'usage de secteur vs. distance de cote? 
+anova(mod_obs_esp_cont_bi$Secteur, mod_obs_esp_cont_bi$DistanceCote)
+```
+
+```{r}
+# test
+library(caret)
+
+getPAConfMat <- function(mod) {
+  # use model to predict probability of default
+  predicted_cetaces <- predict(mod, cetaces, type="response")
+  
+  # create confusion matrix
+  confusionMatrix(cetaces$presence |> factor(), 
+                  (predicted_cetaces >= 0.5) |> factor())
+}
+
+
+mod_obs_esp_cont_bi |> lapply(getPAConfMat)
+```
+
+
+
