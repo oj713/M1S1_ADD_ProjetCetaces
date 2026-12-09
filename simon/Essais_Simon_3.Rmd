@@ -1,6 +1,7 @@
 ---
 title: "Essais_Simon_3"
-output: html_document
+output: html_document:
+  toc: true
 ---
 
 Le golfe de Gascogne abrite une communauté de cétacés parmi les plus diversifiées d'Europe :
