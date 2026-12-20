@@ -1,7 +1,12 @@
 ---
 title: "withenvvar"
-output: html_document: toc: TRUE
+output: 
+  html_document: 
+    toc: TRUE
 ---
+
+WORK IN PROGRESS
+
 
 ```{r}
 suppressPackageStartupMessages({
@@ -24,7 +29,7 @@ glimpse(cetaces)
 ```{r}
 p1 <- ggplot(cetaces, aes(x = espece_dominante, y = chlorophylle_mgm3, group = espece_dominante, fill = espece_dominante)) +
   geom_boxplot() +
-  theme_bw() + theme(legend.position = "none")
+  theme_bw() + theme(legend.position = "none", axis.text.x = element_text(angle = 45, hjust = 1))
 
 p2 <- ggplot(cetaces, aes(x = presence, y = chlorophylle_mgm3, group = presence, fill = presence)) +
   geom_boxplot() +
@@ -36,7 +41,7 @@ ggarrange(p1, p2)
 ```{r}
 p1 <- ggplot(cetaces, aes(x = espece_dominante, y = sst_c, group = espece_dominante, fill = espece_dominante)) +
   geom_boxplot() +
-  theme_bw() + theme(legend.position = "none")
+  theme_bw() + theme(legend.position = "none",  axis.text.x = element_text(angle = 45, hjust = 1))
 
 p2 <- ggplot(cetaces, aes(x = presence, y = sst_c, group = presence, fill = presence)) +
   geom_boxplot() +
@@ -67,7 +72,7 @@ plot_var <- function(v) {
   ggplot(cetaces, aes(x = espece_dominante, y = get(v), group = espece_dominante, fill = espece_dominante)) +
     geom_boxplot() +
     facet_wrap(~saison) +
-    theme_bw() + theme(legend.position = "none") + ggtitle(v)
+    theme_bw() + theme(legend.position = "none",  axis.text.x = element_text(angle = 45, hjust = 1)) + ggtitle(v)
 }
 
 colnames(cetaces[,sapply(cetaces,is.numeric)]) |>
@@ -84,7 +89,7 @@ step(res1, trace = F) |> summary()
 
 ```{r}
 res1 <- glm(presence ~ offset(log(effort_km)) + chlorophylle_mgm3*sst_c + etat_mer_beaufort + distance_cote_km,
-            data = cetaces |> filter(saison != "Hiver"))
+            data = cetaces)
 
 step(res1, trace = F) |> summary()
 ```

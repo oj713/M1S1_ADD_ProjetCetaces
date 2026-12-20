@@ -25,7 +25,7 @@ cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE,
 glimpse(cetaces)
 ```
 
-Problématique: Dans nos jeux de données on a 3 variables qui répresentent approximativement la même information: `profondeur_m`, `distance_cote_km`,et `secteur`. Il faut éviter utiliser 2 de ces variables au même temps, parce que l'utilisation des variables hautement corrélés dans les analyses statistiques peut entrainer les problèmes tels que la mauvaise estimation des coefficients et les p-values surestimés.
+Problématique: Dans nos jeux de données on a 3 variables qui répresentent approximativement la même information: `profondeur_m`, `distance_cote_km`,et `secteur`. Il faut éviter d'utiliser 2 de ces variables au même temps, parce que l'utilisation des variables hautement corrélés dans les analyses statistiques peut entrainer les problèmes tels que la mauvaise estimation des coefficients et les p-values surestimés.
 
 ```{r}
 # La corrélation entre profondeur et distance de cote
@@ -57,12 +57,11 @@ mod_obs_cont <- vars_bathy |> lapply(
 mod_obs_cont |> lapply(summary)
 ```
 
-On remarque que les coefficients de profondeur et de distance de côte ne sont pas significatifs, et parmi les coefficients de secteur seul le talus était significatif. 
-
+On remarque que seulement le log du profondeur et le secteur sont significatif. Le talus ne diffère pas significativement du canyon, ce qui est consitent vu qu'ils possède les même caractéristique d'une pente. Le AIC du modèle avec le secteur et de 3114 par rapport au 3125 avec le log du profondeur.
 
 # Var d'obs + espece + context bathymétrique
 
-C'est possible que la réponse non-significative soit due à la paradoxe Simpson, i.e. l'effet d'une variable cachée. Par exemple, si les differentes types de l'espèce dominante ont des préferences différentes de contexte bathymétrique, les résultats générals n'auraient pas un signal conclusif.
+C'est possible que la réponse non-significative soit due à la paradoxe Simpson, i.e. l'effet d'une variable cachée. Par exemple, si les differents types de l'espèce dominante ont des préferences différentes de contexte bathymétrique, les résultats générals n'auraient pas un signal conclusif.
 
 On sait déjà grâce au Test chi2 (/analyses_communs/chi2_essai.Rmd) qu'il y a un lien entre espèce principale et secteur.
 
@@ -93,6 +92,8 @@ mod_obs_esp_cont <- vars_bathy |> lapply(
 mod_obs_esp_cont |> lapply(summary)
 ```
 
+Il y a un effet significatif du Plateau, mais l'inflation d'alpha augmente les p-values de tous les variables tel qu'il n'y a plus de signal distinctif.
+
 ## CETACES PRESENCE ONLY
 
 Et si on ne considerait que les presences ?
@@ -107,6 +108,9 @@ mod_obs_esp_cont_pre <- vars_bathy |> lapply(
 mod_obs_esp_cont_pre |> lapply(summary)
 ```
 
+Encore, le secteur reste le choix du variable avec le meilleur AIC.
+
+
 # Plutôt avec presence/absence
 
 ```{r}
@@ -117,13 +121,16 @@ mod_obs_esp_cont_bi <- vars_bathy |> lapply(
 )
 
 mod_obs_esp_cont_bi |> lapply(summary)
+```
 
+```{r}
 # diff significative entre meilleure et pire ?
 anova(mod_obs_esp_cont_bi$Secteur, mod_obs_esp_cont_bi$Profondeur)
 
-# diff significative entre l'usage de secteur vs. distance de cote? 
-anova(mod_obs_esp_cont_bi$Secteur, mod_obs_esp_cont_bi$DistanceCote)
+# diff significative entre l'usage de secteur vs. logProfondeur ? 
+anova(mod_obs_esp_cont_bi$Secteur, mod_obs_esp_cont_bi$ProfonderLog)
 ```
+
 
 ```{r}
 # test
@@ -142,5 +149,5 @@ getPAConfMat <- function(mod) {
 mod_obs_esp_cont_bi |> lapply(getPAConfMat)
 ```
 
-
+Basé sur ces explorations, je conclure que le secteur est le meilleur choix du variable pour les analyses.
 

@@ -3,6 +3,8 @@ title: "Explorations_1"
 output: html_document
 ---
 
+THIS FILE IS OUTDATED
+
 ### Explorations 1
 
 Lire le jeux de données. Moi j'adore le logigiel dplyr ( pour la manipulation des dataframes) donc je vais l'utiliser
