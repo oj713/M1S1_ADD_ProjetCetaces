@@ -1,0 +1,77 @@
+---
+title: "Glm_PresenceAbsence"
+author: "emile"
+date: "2026-12-09"
+output: html_document
+---
+
+## 0.Objectif
+Faire un Glm sur les données de présence absence (binomiale négative)
+
+##Packages
+```{r}
+library(lessR)
+library(ggplot2)
+```
+
+## 1.Préparation des données
+```{r}
+cetaces <- read.csv("Cetaces_Transects.csv", sep= ";", dec=".", skip=1)
+cetacesGLM <- mutate(cetaces, presence = case_when(
+    presence == 0 ~ "absent",
+    .default = "present") |> factor())
+```
+
+## 2.Effort d'échantillonnage
+```{r}
+ggplot(data = cetacesGLM,aes(effort_km,presence)) +
+  facet_grid(.~saison)+
+  geom_point(alpha = 0.5) +
+  labs(x = "Effort d'échantillonage (km)", y = "Présence Absence de Cétacées")
+```
+
+```{r}
+c_glm <- glm(data = cetacesGLM, presence ~ effort_km * saison,
+  family = binomial)
+c_glm2 <- step(c_glm)
+summary(c_glm2)
+```
+
+```{r}
+anova(c_glm,c_glm2)
+```
+
+représentation graphique
+```{r}
+ggplot(data=cetaces,aes(effort_km,presence,colour = saison))+
+  geom_smooth(method = "glm",method.args = list(family = binomial),formula = y ~ x,se = F)+
+  labs(x = "Effort d'échantillonage (km)", y = "Présence Absence de Cétacées")+
+  theme_minimal()
+```
+
+## 3.Distance à la côte
+
+
+```{r}
+ggplot(data = cetacesGLM,aes(distance_cote_km,presence)) +
+  facet_grid(.~saison)+
+  geom_point(alpha = 0.5) +
+  labs(x = "Distance à la côte (km)", y = "Présence Absence de Cétacées")
+```
+
+```{r}
+c_glm <- glm(data = cetacesGLM, presence ~ distance_cote_km * saison,
+  family = binomial)
+c_glm2 <- step(c_glm)
+summary(c_glm2)
+
+```
+
+représentation graphique
+```{r}
+ggplot(data=cetaces,aes(distance_cote_km,presence,colour = saison))+
+  geom_smooth(method = "glm",method.args = list(family = binomial),formula = y ~ x,se = F)+
+  labs(x = "Distance à la côte (km)", y = "Présence Absence de Cétacées")+
+  theme_minimal()
+```
+

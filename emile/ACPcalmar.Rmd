@@ -70,7 +70,7 @@ cumsum(CP*100) # somme cumulee
 ```{r}
 #### La fonction dudi.pca (du package ade4, qui a deja ete charge pour travailler sur le jeu de donnees meau)
 par(mfrow=c(1,1))
-ACP = dudi.pca(df = cetaces_acp_num_scaled, scannf = FALSE, nf = 2) #la fonction dudi.pca se charge de prendre la matrice de correlations
+ACP = dudi.pca(df = cetaces_acp_num_scaled, scannf = FALSE, nf = 3) #la fonction dudi.pca se charge de prendre la matrice de correlations
 
 ### résultat
 ACP
@@ -119,8 +119,7 @@ arrow_impro   <- arrow(length = unit(0.15, "cm"), type = "closed")
 ```{r}
 p_sites_only <- ggplot() +
   base_c +
- geom_point(data=Trans,aes(x = Axis1, y = Axis2,color = Top,shape = Secte), size = 1.5, alpha = 0.35) +
- theme(legend.position = "none")
+ geom_point(data=Trans,aes(x = Axis1, y = Axis2,color = Top,shape = Secte), size = 1.5, alpha = 0.35) 
  #xlim(-0.35,0.475)+
  #ylim(-0.35,0.35)
 p_sites_only
