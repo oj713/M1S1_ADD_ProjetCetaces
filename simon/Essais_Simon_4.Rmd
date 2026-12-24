@@ -1,0 +1,39 @@
+---
+title: "Essais_Simon_4"
+output: html_document
+---
+
+```{r}
+
+library(dplyr)
+library(DataExplorer)
+library(FactoMineR)
+library(factoextra)
+library(corrplot)
+
+#Tentative d'ACP
+chlscaled <- scale(Cetaces$chlorophylle_mgm3)
+effortscaled <- scale(Cetaces$effort_km)
+profscaled <- scale(Cetaces$profondeur_m)
+taillegrpscaled <- scale(Cetaces$taille_groupe_moyenne)
+distancescaled <- scale(Cetaces$distance_cote_km)
+
+chlscaled
+effortscaled
+profscaled
+taillegrpscaled
+distancescaled
+
+```
+
+```{r}
+par(mfrow=c(1,2))
+boxplot(Cetaces$taille_groupe_moyenne ~ Cetaces$espece_dominante, las=2, main="Taille_groupe_moyenne")
+boxplot(taillegrpscaled ~ Cetaces$espece_dominante, las=2, main="taillegrpscaled")
+```
+
+```{r}
+na.exclude(Cetaces)
+ACP = dudi.pca(df = Cetaces, scannf = FALSE, nf = 3)
+```
+

@@ -10,10 +10,7 @@ profonds. Ces animaux ne sont pas répartis au hasard : ils suivent la ressource
 concentrée là où la topographie force la remontée d'eaux riches — talus continental, têtes de
 canyons.
 
-Recenser ces populations pose un problème méthodologique classique : on ne compte jamais les animaux
-présents, seulement ceux que l'on a vus. Un transect long donne plus d'observations qu'un transect
-court, et une mer agitée en fait manquer beaucoup. **L'analyse doit donc démêler l'abondance réelle de
-l'effort et des conditions d'observation**.
+Recenser ces populations pose un problème méthodologique classique : on ne compte jamais les animaux présents, seulement ceux que l'on a vus. Un transect long donne plus d'observations qu'un transect court, et une mer agitée en fait manquer beaucoup. **L'analyse doit donc démêler l'abondance réelle de l'effort et des conditions d'observation**.
 
 Ce jeu rassemble 540 transects d'observation réalisés en bateau entre 43 et 52 °N, du plateau
 continental à la plaine abyssale, sur les quatre saisons.
@@ -61,6 +58,8 @@ regeffetasai2 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$etat_mer_bea
 
 regeffetasai2
 
+shapiro.test(residuals(regeffetasai2))
+
 anova(regeffetasai2)
 
 summary(anova(regeffetasai2))
@@ -102,6 +101,8 @@ regeffsaisec1 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$saison*Cetac
 
 regeffsaisec1
 
+shapiro.test(residuals(regeffsaisec1))
+
 anova(regeffsaisec1)
 
 summary(anova(regeffsaisec1))
@@ -111,6 +112,8 @@ summary(anova(regeffsaisec1))
 regeffsaisec2 <- lm(Cetaces_Transects$effort_km ~ Cetaces_Transects$saison + Cetaces_Transects$secteur)
 
 regeffsaisec2
+
+shapiro.test(residuals(regeffsaisec2))
 
 anova(regeffsaisec2)
 

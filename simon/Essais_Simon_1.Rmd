@@ -4,9 +4,9 @@ output: html_document
 ---
 ```{r}
 #View(Cetaces_Transects)
-#library(FactoMineR)
-#library(factoextra)
-#library(tidyverse)
+library(FactoMineR)
+library(factoextra)
+library(tidyverse)
 ```
 
 ```{r}
