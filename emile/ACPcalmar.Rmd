@@ -3,7 +3,9 @@ title: "acp emile"
 output: html_document
 date: "2026-12-03"
 ---
-#
+
+Pour analyser l'entièreter des données mettre un # sur la définition de cetaces_1 : "cetaces_1 <- cetaces #  |> filter(presence == "TRUE")"
+sur la définition de cetaces_acp, selectionner les colonnes 2:11
 
 ```{r}
 #### Chargement des packages
@@ -26,7 +28,7 @@ cetaces <- read.table("../jeux_de_donnees/Cetaces_Transects.csv", header = TRUE,
          presence = presence == 1)
 
 ### selection des variables
-cetaces_1 <- cetaces |> filter(presence == "TRUE")
+cetaces_1 <- cetaces  |> filter(presence == "TRUE")
 cetaces_acp <- cetaces_1[,2:12]
 row.names(cetaces_acp) <- cetaces_1$id
 cetaces_acp_num <- cetaces_acp |> select(where(is.numeric)) |>
@@ -139,5 +141,17 @@ p_vary_only <- ggplot() +
  #xlim(-0.35,0.475)+
  #ylim(-0.35,0.35)
 p_vary_only
+```
+
+```{r}
+p_sites_only <- ggplot() +
+  base_c +
+  geom_point(data=Trans,aes(x = Axis1, y = Axis2,shape = Secte), size = 1, alpha = 0.25)+
+  stat_ellipse(data = Trans,
+               aes(x = Axis1,y = Axis2,col=Top),
+               alpha = 1,level = 0.68)+
+ xlim(-4,4.5)+
+ ylim(-2.5,6.1)
+p_sites_only
 ```
 
