@@ -5,6 +5,7 @@ suppressPackageStartupMessages({
   library(ggpubr)
   library(rstatix)
   library(DescTools)
+  library(caret) # confusion matrix
 })
 
 #' Récupère le jeu de données avec les transformations standardisées
