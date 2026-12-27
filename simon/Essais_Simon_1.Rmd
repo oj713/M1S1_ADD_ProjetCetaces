@@ -105,6 +105,7 @@ pairs(~ Cetaces_Transects$distance_cote_km
       *Cetaces_Transects$taille_groupe_moyenne
       *Cetaces_Transects$nb_groupes_observes)
 #J'ai "multiplié" au lieu "d'aditionner" mais je ne vois pas de différence, c'est normal ?
+#oui
 ```
 
 ```{r}
@@ -116,7 +117,7 @@ ggpairs(Cetaces_Transects$distance_cote_km
       + Cetaces_Transects$profondeur_m
       + Cetaces_Transects$taille_groupe_moyenne
       + Cetaces_Transects$nb_groupes_observes)
-#ça marche pas parce que GGplot ou je ne sais quelle commande c'est du linéaire A, scrogneugneu
+#ça marche pas parce que GGplot ou je ne sais quelle commande c'est du linéaire A
 ```
 
 ```{r}
