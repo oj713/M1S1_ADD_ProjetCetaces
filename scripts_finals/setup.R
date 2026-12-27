@@ -16,3 +16,9 @@ get_cetaces <- function() {
     mutate(across(c(secteur, saison, etat_mer_beaufort), as.factor), 
            presence = presence == 1)
 }
+
+#' Récupère que les données avec l'observation d'un cétacé
+#' @return df, observations simulées des cétacés avec presence = TRUE
+get_cetaces_presence <- function() {
+  get_cetaces() |> filter(presence)
+}
