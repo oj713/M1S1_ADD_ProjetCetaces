@@ -140,7 +140,6 @@ L'ACP a révélé une corrélation entre l'effort d'échantillonage et les mesur
 * L'état de mer, c'est-à-dire l'intensité du vent et des vagues, réduit la capacité d'identifier les individus. Il est parfois recommandé de ne pas considérer les observations quand l'état de mer est plus grand que 4. 
 
 * Les plus grands groupes sont plus faciles à apercevoir.
-
 * Chaque espèce possèdent ses propres comportements qui affectent la facilité d'observation. Par example, variations entre le temps de residence au surface, la taille préférée des groupes, et leur comportement face aux bateaus impactent la collection des données.
 
 ```{r}
