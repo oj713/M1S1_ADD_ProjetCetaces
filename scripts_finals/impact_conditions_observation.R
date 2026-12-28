@@ -1,12 +1,28 @@
 source("scripts_finals/setup.R")
 
+#############################################
+# SECTION B. Impacts des conditions d’observation
+#############################################
+
 # Récupère le jeu de données
 cetaces <- get_cetaces()
+cetaces_p <- cetaces |> filter(presence)
 
 # Regarder la structure du dataframe
 glimpse(cetaces)
 
-###### Section B.1 ######## 
+###### Section B.0 ########
+
+# Modèle qui test la décision d'utiliser un offset
+res_b0_presence <- glm(presence ~ log(effort_km), data = cetaces, family = binomial)
+res_b0_nbgroupes <- MASS::glm.nb(nb_groupes_observes ~ log(effort_km), data = cetaces)
+
+# Coefs très proche à 1
+summary(res_b0_presence)
+summary(res_b0_nbgroupes)
+
+###### Section B.1. ######## 
+# L’observation d’un cétacé dépend-t-elle des conditions d’observation ?
 
 # Figure B.1.1
 presence_vs_effort <- 
@@ -22,29 +38,21 @@ etatdemer_vs_effort <- ggplot(cetaces, aes(x = etat_mer_beaufort, fill = presenc
 ggarrange(etatdemer_vs_effort, presence_vs_effort, 
           common.legend = TRUE, legend = "bottom")
 
-# GLM B1.1
-res_b11_nolog <- glm(presence ~ effort_km * etat_mer_beaufort, family = binomial, data = cetaces) |>
-  step(trace = FALSE)
-# AIC de la version avec l'effort d'échantillonnage sans transformation
-summary(res_b11_nolog)$aic
 
-res_b11 <- glm(presence ~ log(effort_km) * etat_mer_beaufort, family = binomial, data = cetaces) |>
-  step(trace = FALSE)
+# GLM
+res_b11 <- glm(presence ~ offset(log(effort_km)) + etat_mer_beaufort, family = binomial, data = cetaces) |>
+  step()
 
-# AIC de la version avec le logarithme d'échantillonage a un meilleur AIC 
 summary(res_b11)
-# test n'a pas de valeur p
-anova(res_b11, res_b11_nolog, test = "Chisq")
 
-coef(res_b11)
+# Calcul de la sensibilité
+pred_c <- predict(res_b11, cetaces, type="response")
+confusionMatrix((pred_c >= 0.5) |> factor(levels = c(FALSE, TRUE)), 
+                cetaces$presence |> factor(levels = c(FALSE, TRUE)),
+                positive = "TRUE")
 
-# Confusion matrix, pour la précision
-predicted_cetaces_from_res_b11 <- predict(res_b11, cetaces, type="response")
-confusionMatrix(cetaces$presence |> factor(), 
-                (predicted_cetaces_from_res_b11 >= 0.5) |> factor())
-
-# GLM B1.2
-cetaces_p <- filter(cetaces, presence)
+###### Section B.2. ######## 
+# Le nombre de groupes observés dépend-t-il des conditions d’observation ?
 
 require(grid)
 # Figure B.2.1. Visualiser les données
@@ -73,37 +81,75 @@ ggarrange(plotlist = c(
 
 nrow(cetaces_p) # 298
 
-res_b12_poisson <- glm(nb_groupes_observes ~ (log(effort_km) + etat_mer_beaufort + taille_groupe_moyenne)*espece_dominante, 
+res_b12_poisson <- glm(nb_groupes_observes ~ offset(log(effort_km)) + (etat_mer_beaufort + taille_groupe_moyenne)*espece_dominante, 
                        data = cetaces_p, family = poisson(link = "log"))
 
 # La distribution est-elle surdispersée ?
 deviance(res_b12_poisson) / df.residual(res_b12_poisson)
 
 # La distribution étant surdispersée, nous remplaçons la distribution poisson avec une distribution binomiale negative
-res_b12_all <- MASS::glm.nb(nb_groupes_observes ~ (log(effort_km) + etat_mer_beaufort + taille_groupe_moyenne)*espece_dominante, 
+res_b12_all <- MASS::glm.nb(nb_groupes_observes ~ offset(log(effort_km)) + (etat_mer_beaufort + taille_groupe_moyenne)*espece_dominante, 
                     data = cetaces_p) |>
   step(trace = TRUE)
 
-# Le modèle conserve toute variable (sans intéraction), bien que le p-value pour taille_groupe_moyenne soit supérieur à 0.05
+# Le modèle conserve toute variable (sans intéraction), bien que les p-values pour taille_groupe_moyenne et état de mer soient supérieur à 0.05
 summary(res_b12_all)
 
-# On enlève manuellement la taille moyenne des groupes et teste si le modèle diffère significativement du res_b12_all
-res_b12 <- MASS::glm.nb(nb_groupes_observes ~ log(effort_km) + etat_mer_beaufort + espece_dominante, data = cetaces_p)
-# p-value > 0.05, pas de différence
-anova(res_b12_all, res_b12, test="Chisq")
+# On enlève manuellement ces variables et teste si le modèle diffère significativement du res_b12_all
+res_b12_maxsimplified <- MASS::glm.nb(nb_groupes_observes ~ offset(log(effort_km)) + espece_dominante, 
+                        data = cetaces_p)
+# p-value < 0.05, différence significative (trop de simplification)
+anova(res_b12_maxsimplified, res_b12_all, test="Chisq")
+
+res_b12 <- MASS::glm.nb(nb_groupes_observes ~ offset(log(effort_km)) + espece_dominante + etat_mer_beaufort, 
+                        data = cetaces_p)
+# p-value > 0.05, pas de différence. On garde ce modèle.
+anova(res_b12, res_b12_all, test="Chisq")
+
+summary(res_b12)
+
+# Verify usage conditions
+library(DHARMa)
+
+# Generate simulated residuals
+sim_res <- DHARMa::simulateResiduals(
+  fittedModel = res_b12,
+  n = 1000
+)
+# Verify usage conditions -- normal plot() function on raw model is not appropriate
+# qq plot verifies that our residuals follow the negative binomial distribution
+# non-horizontal quantile residuals could be indicative of missing variables - good thing we're going to add environmental conditions later
+plot(sim_res)
+
 
 # Figure B.2.2.
 plottable <- with(cetaces_p,
-                  expand.grid(effort_km = seq(from = min(effort_km), to=max(effort_km), length.out=100),
+                  expand.grid(effort_km = seq(from = 0, to=max(effort_km), length.out=100),
                               espece_dominante = unique(espece_dominante),
                               etat_mer_beaufort=unique(etat_mer_beaufort)))
 preds <- predict(res_b12, plottable, type = "response")
-plottable <- plottable |> mutate(pred = preds, across(etat_mer_beaufort, as.numeric))
-ggplot(plottable, aes(x = effort_km, y = pred, col = etat_mer_beaufort,
-                      group = etat_mer_beaufort)) +
-  geom_line() + theme_bw() + 
+plottable <- plottable |> mutate(pred = preds)
+ggplot(plottable, aes(x = effort_km, y = pred, col = etat_mer_beaufort)) +
+  # Observation data
+  geom_point(data = cetaces_p,  aes(y = nb_groupes_observes, size = "Observations"), alpha = 0.3) +
+  # Prediction data
+  geom_line(aes(linewidth = "Prédictions")) + theme_bw() + 
+  # Separate plots by species
   facet_wrap(~espece_dominante) + 
-  scale_color_viridis(direction = -1) + 
-  labs(x = "Effort d'échantillonage", y = "Nombre de groupes observés estimé", col = "État de Mer")
+  scale_color_manual(values = c("red", "goldenrod1", "green2", "blue", "purple")) +
+  labs(x = "Effort d'échantillonage (km)", 
+       y = "Nombre de groupes observés", 
+       col = "État de Mer",
+       size = "Type de données",
+       linewidth = "Type de données") +
+  # Hacky solution for line vs. shape legend
+  scale_size_manual(values = c("Observations" = 1.5, "Prédictions" = 1.5), limits = c("Observations", "Prédictions")) +
+  scale_linewidth_manual(values = c("Observations" = .5, "Prédictions" = .5), limits = c("Observations", "Prédictions")) +
+  # Also replacing default icons for color legend
+  guides(color = 
+           guide_legend(order = 1, override.aes = list( shape = 15, linetype = 0, alpha = 1, cex = 3)),
+         size = 
+           guide_legend(override.aes = list(linetype = c("blank", "solid"), shape = c(16, NA), alpha = 1)))
+  
 
 
