@@ -39,7 +39,7 @@ Les changements au code se font sous la forme des « commits », c'est-à-dire u
 
 Par exemple, si tu ajoutais une nouveau calcul pour la moyenne, tu créerais un commit contenant les changements concernés et tu l'intitulerais « Calcul de la moyenne » ou qqch de similaire.
 
-Le système des commits permet de catégorizer les changements de manière claire pour tout le monde. Idéalement, chaque commit ne devrait correspondre qu'à un seul changement: « Calcul de la moyenne » est bien, « Calcul de la moyenne, cartes de distribution et corrections de bugs » est moins bien. Pour nous c'est moins important, mais c'est une bonne habitude à prendre.
+Le système des commits permet de catégoriser les changements de manière claire pour tout le monde. Idéalement, chaque commit ne devrait correspondre qu'à un seul changement: « Calcul de la moyenne » est bien, « Calcul de la moyenne, cartes de distribution et corrections de bugs » est moins bien. Pour nous c'est moins important, mais c'est une bonne habitude à prendre.
 
 Il vaut mieux faire souvent de petits commits que de gros commits occasionneles ! Si un changement n'est pas dans un commit, il reste uniquement sur la version locale et ne peut pas être envoyé vers l'origine pour que tout le monde puisse y accéder.
 
