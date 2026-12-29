@@ -14,12 +14,10 @@ glimpse(cetaces)
 ###### Section B.0 ########
 
 # Modèle qui test la décision d'utiliser un offset
-res_b0_presence <- glm(presence ~ log(effort_km), data = cetaces, family = binomial)
-res_b0_nbgroupes <- MASS::glm.nb(nb_groupes_observes ~ log(effort_km), data = cetaces)
+res_b0 <- MASS::glm.nb(nb_groupes_observes ~ log(effort_km), data = cetaces)
 
 # Coefs très proche à 1
-summary(res_b0_presence)
-summary(res_b0_nbgroupes)
+summary(res_b0)
 
 ###### Section B.1. ######## 
 # L’observation d’un cétacé dépend-t-elle des conditions d’observation ?
@@ -40,7 +38,7 @@ ggarrange(etatdemer_vs_effort, presence_vs_effort,
 
 
 # GLM
-res_b11 <- glm(presence ~ offset(log(effort_km)) + etat_mer_beaufort, family = binomial, data = cetaces) |>
+res_b11 <- glm(presence ~ log(effort_km)*etat_mer_beaufort, family = binomial, data = cetaces) |>
   step()
 
 summary(res_b11)
