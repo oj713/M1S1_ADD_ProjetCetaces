@@ -1,2 +1,2 @@
-importIntoEnv(“scripts_finals/setup.R”)
+import("scripts_finals/setup.R")
 cetaces <- get_cetaces()

@@ -26,13 +26,13 @@ table1 <- table(Cetaces_Transects[, c("espece_dominante", "secteur")])
 
 table1
 chisq.test(table1, correct = F)$expected
-# Règle de Cochran respectée
+# Regle de Cochran respectée
 
 chisq.test(table1, correct = F)
 
 # La p-value < 0,05
-# On rejette l'hypothèse H0
-# Il y a bien un lien entre l'espèce dominante et le secteur
+# On rejette l'hypothese H0
+# Il y a bien un lien entre l'espece dominante et le secteur
 
 ```
 
